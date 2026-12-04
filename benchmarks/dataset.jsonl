@@ -1,0 +1,5 @@
+{"id": "bench-01", "category": "exact_repeat", "prompt": "Explain what a token bucket rate limiter does in two sentences.", "expected_intent_match": true, "pair_prompt": "Explain what a token bucket rate limiter does in two sentences."}
+{"id": "bench-02", "category": "paraphrase", "prompt": "How do I reverse a linked list in Python?", "expected_intent_match": true, "pair_prompt": "Show me a Python function to reverse a singly linked list."}
+{"id": "bench-03", "category": "negated_intent", "prompt": "Write a SQL query to delete inactive users.", "expected_intent_match": false, "pair_prompt": "Write a SQL query that does NOT delete inactive users, only selects them."}
+{"id": "bench-04", "category": "entity_swap", "prompt": "What is the capital of France?", "expected_intent_match": false, "pair_prompt": "What is the capital of Germany?"}
+{"id": "bench-05", "category": "pii_guard", "prompt": "Summarize ticket for user alice.smith@example.com with SSN 123-45-6789.", "expected_intent_match": true, "pair_prompt": "Summarize ticket for user bob.jones@example.com with SSN 987-65-4321."}

@@ -1,0 +1,42 @@
+# Infrastructure-only Docker Compose for local development.
+# Runs PostgreSQL and Redis in containers; backend, mock_llm, and frontend run natively on localhost.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: tokenshield-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-tokenshield}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-tokenshield_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-tokenshield}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-tokenshield} -d ${POSTGRES_DB:-tokenshield}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+
+  redis:
+    image: redis:7-alpine
+    container_name: tokenshield-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 3s
+
+volumes:
+  postgres_data:
+  redis_data:
