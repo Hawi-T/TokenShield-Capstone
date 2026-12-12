@@ -10,6 +10,8 @@ from typing import Any, Literal
 from fastapi import FastAPI, Header, HTTPException, Query
 from pydantic import BaseModel, Field
 
+MAX_LATENCY_MS = 30000
+
 app = FastAPI(
     title="TokenShield Mock LLM Server",
     version="0.1.0",
@@ -43,11 +45,11 @@ def _resolve_mode(query_mode: str | None, header_mode: str | None) -> str:
 def _resolve_latency_ms(query_latency: int | None, header_latency: str | None) -> int:
     if header_latency is not None:
         try:
-            return max(0, int(header_latency))
+            return min(max(0, int(header_latency)), MAX_LATENCY_MS)
         except ValueError:
             return 0
     if query_latency is not None:
-        return max(0, query_latency)
+        return min(max(0, query_latency), MAX_LATENCY_MS)
     return 0
 
 
@@ -70,7 +72,9 @@ async def health() -> dict[str, str]:
 async def chat_completions(
     payload: MockChatCompletionRequest,
     mode: str | None = Query(default=None, description="Simulation mode: normal, rate_limit (429), outage (500)"),
-    latency_ms: int | None = Query(default=None, ge=0, le=30000, description="Simulated processing delay in ms"),
+    latency_ms: int | None = Query(
+        default=None, ge=0, le=MAX_LATENCY_MS, description="Simulated processing delay in ms"
+    ),
     x_mock_mode: str | None = Header(default=None, alias="X-Mock-Mode"),
     x_mock_latency_ms: str | None = Header(default=None, alias="X-Mock-Latency-Ms"),
 ) -> dict[str, Any]:
@@ -115,13 +119,18 @@ async def chat_completions(
     )
     completion_text = f"[mock_llm:{payload.model}:{prompt_digest}] Deterministic response to: {last_user_msg}"
 
-    if payload.max_tokens is not None and payload.max_tokens > 0:
+    finish_reason = "stop"
+    max_tokens = payload.max_tokens
+    if max_tokens is not None and max_tokens > 0:
         words = completion_text.split()
-        if len(words) > payload.max_tokens:
-            completion_text = " ".join(words[: payload.max_tokens])
+        if len(words) > max_tokens:
+            completion_text = " ".join(words[:max_tokens])
+            finish_reason = "length"
 
     prompt_tokens = sum(_deterministic_token_count(m.content) for m in payload.messages)
     completion_tokens = _deterministic_token_count(completion_text)
+    if max_tokens is not None and max_tokens > 0:
+        completion_tokens = min(completion_tokens, max_tokens)
     total_tokens = prompt_tokens + completion_tokens
 
     return {
@@ -136,7 +145,7 @@ async def chat_completions(
                     "role": "assistant",
                     "content": completion_text,
                 },
-                "finish_reason": "stop",
+                "finish_reason": finish_reason,
             }
         ],
         "usage": {
