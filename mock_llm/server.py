@@ -15,7 +15,9 @@ MAX_LATENCY_MS = 30000
 app = FastAPI(
     title="TokenShield Mock LLM Server",
     version="0.1.0",
-    description="Deterministic OpenAI-compatible mock server supporting normal, 429, and 500 simulation modes.",
+    description=(
+        "Deterministic OpenAI-compatible mock server supporting normal, 429, and 500 simulation modes."
+    ),
 )
 
 
@@ -71,7 +73,10 @@ async def health() -> dict[str, str]:
 @app.post("/v1/chat/completions")
 async def chat_completions(
     payload: MockChatCompletionRequest,
-    mode: str | None = Query(default=None, description="Simulation mode: normal, rate_limit (429), outage (500)"),
+    mode: str | None = Query(
+        default=None,
+        description="Simulation mode: normal, rate_limit (429), outage (500)",
+    ),
     latency_ms: int | None = Query(
         default=None, ge=0, le=MAX_LATENCY_MS, description="Simulated processing delay in ms"
     ),
