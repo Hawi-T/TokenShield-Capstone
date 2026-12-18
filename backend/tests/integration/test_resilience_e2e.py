@@ -241,13 +241,13 @@ async def test_gateway_end_to_end_failover_via_mock_llm_429(
 
         gateway_transport = httpx.ASGITransport(app=test_app)
         async with httpx.AsyncClient(transport=gateway_transport, base_url="http://test") as client:
-            for _ in range(2):
+            for idx in range(2):
                 resp = await client.post(
                     "/v1/chat/completions",
                     headers={"X-Mock-Mode": "429"},
                     json={
                         "model": "gpt-4o-mini",
-                        "messages": [{"role": "user", "content": "gateway failover"}],
+                        "messages": [{"role": "user", "content": f"gateway failover #{idx}"}],
                         "max_tokens": 8,
                     },
                 )
@@ -262,7 +262,7 @@ async def test_gateway_end_to_end_failover_via_mock_llm_429(
                 headers={"X-Mock-Mode": "429"},
                 json={
                     "model": "gpt-4o-mini",
-                    "messages": [{"role": "user", "content": "gateway failover"}],
+                    "messages": [{"role": "user", "content": "gateway failover #2"}],
                     "max_tokens": 8,
                 },
             )
