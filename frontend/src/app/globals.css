@@ -2,7 +2,13 @@
 @tailwind components;
 @tailwind utilities;
 
+html,
 body {
-  background-color: #090d16;
-  color: #f1f5f9;
+  background-color: #09090B;
+  color: #FAFAFA;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #27272A #09090B;
 }
