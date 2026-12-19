@@ -6,6 +6,31 @@ export const metadata: Metadata = {
   title: "TokenShield | High-Concurrency LLM API Gateway",
   description:
     "Intent-Verified Semantic Caching, Loop Detection, PII Redaction, and Cost-Anomaly Circuit Breaking in one drop-in gateway.",
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/images/tokenshield-icon.png", type: "image/png" },
+    ],
+    apple: "/images/tokenshield-icon.png",
+  },
+  openGraph: {
+    title: "TokenShield | Intelligent AI API Gateway",
+    description: "Secure • Efficient • Intent-Aware LLM API Gateway",
+    images: [
+      {
+        url: "/images/tokenshield-banner.png",
+        width: 1024,
+        height: 576,
+        alt: "TokenShield — Intelligent AI API Gateway",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "TokenShield | Intelligent AI API Gateway",
+    description: "Secure • Efficient • Intent-Aware LLM API Gateway",
+    images: ["/images/tokenshield-banner.png"],
+  },
 };
 
 export default function RootLayout({

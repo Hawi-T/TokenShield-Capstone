@@ -189,22 +189,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="p-4 flex flex-col gap-gutter-md">
           {/* Brand Logo */}
           <Link href="/" className="flex items-center gap-2.5 px-2 py-1 rounded hover:bg-surface-elevated transition-colors">
-            <div className="w-7 h-7 rounded bg-primary-container border border-border flex items-center justify-center text-primary shrink-0">
-              <svg
-                className="w-4 h-4"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-                <path d="M7 12h2.5l1.5-3 2 6 1.5-3H17" />
-              </svg>
+            <div className="w-7 h-7 rounded bg-[#091224] border border-primary/40 flex items-center justify-center overflow-hidden shrink-0">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/images/tokenshield-icon.png"
+                alt="TokenShield"
+                width={24}
+                height={24}
+                className="w-6 h-6 object-contain"
+              />
             </div>
-            <span className="font-title text-title-sm text-on-surface tracking-tight">TokenShield</span>
+            <span className="font-title text-title-sm tracking-tight font-bold">
+              <span className="text-on-surface">Token</span>
+              <span className="text-cyan-400">Shield</span>
+            </span>
           </Link>
 
           {/* Project Switcher Dropdown */}

@@ -20,30 +20,26 @@ export function TokenShieldLogo({
         className
       )}
     >
-      <div className="relative w-8 h-8 rounded-md bg-primary-container/80 border border-primary/40 flex items-center justify-center text-primary shrink-0 shadow-[0_0_18px_rgba(59,130,246,0.22)]">
+      <div className="relative w-8 h-8 rounded-md bg-[#091224] border border-primary/40 flex items-center justify-center overflow-hidden shrink-0 shadow-[0_0_18px_rgba(59,130,246,0.22)]">
         {pulse && (
           <span
-            className="absolute inset-0 rounded-md border border-primary/50 animate-ping opacity-25 motion-reduce:hidden"
+            className="absolute inset-0 rounded-md border border-cyan-400/40 animate-ping opacity-25 motion-reduce:hidden"
             aria-hidden="true"
           />
         )}
-        <svg
-          className="w-4 h-4 relative z-10"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-          <path d="M7 12h2.5l1.5-3 2 6 1.5-3H17" />
-        </svg>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/images/tokenshield-icon.png"
+          alt="TokenShield"
+          width={28}
+          height={28}
+          className="w-7 h-7 object-contain relative z-10"
+        />
       </div>
       <div className="flex items-center gap-1.5">
-        <span className="font-title text-[15px] font-semibold text-on-surface tracking-tight">
-          TokenShield
+        <span className="font-title text-[16px] font-bold tracking-tight">
+          <span className="text-on-surface">Token</span>
+          <span className="text-cyan-400">Shield</span>
         </span>
         <span className="hidden sm:inline-block font-mono text-[10px] px-1.5 py-0.5 rounded bg-surface-elevated border border-border text-on-surface-muted">
           v1.0
