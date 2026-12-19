@@ -20,8 +20,8 @@ export const metadata: Metadata = {
       {
         url: "/images/tokenshield-banner.png",
         width: 1024,
-        height: 576,
-        alt: "TokenShield — Intelligent AI API Gateway",
+        height: 1024,
+        alt: "TokenShield — Kella Intelligent AI API Gateway",
       },
     ],
   },
