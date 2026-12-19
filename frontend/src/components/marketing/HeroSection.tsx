@@ -162,10 +162,16 @@ export function HeroSection() {
             <ArrowRight className="w-4 h-4" aria-hidden="true" />
           </Link>
           <Link
-            href="/dashboard/playground"
+            href="/docs"
             className="inline-flex items-center gap-2 px-5 py-3 rounded bg-surface border border-border text-on-surface font-label text-label-lg hover:bg-surface-elevated hover:border-primary/50 transition-colors"
           >
-            <Play className="w-4 h-4 text-success" aria-hidden="true" />
+            <span>Explore Docs</span>
+          </Link>
+          <Link
+            href="/dashboard/playground"
+            className="inline-flex items-center gap-1.5 px-3 py-2 font-label text-label-lg text-on-surface-muted hover:text-success transition-colors"
+          >
+            <Play className="w-3.5 h-3.5 text-success" aria-hidden="true" />
             <span>Launch Live Playground</span>
           </Link>
         </motion.div>
