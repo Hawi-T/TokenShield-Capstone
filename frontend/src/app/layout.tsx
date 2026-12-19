@@ -1,25 +1,11 @@
 import type { Metadata } from "next";
-import { Inter, JetBrains_Mono } from "next/font/google";
-import { AppShell } from "@/components/AppShell";
-import { TokenShieldProvider } from "@/components/TokenShieldContext";
+import { AuthProvider } from "@/lib/auth";
 import "./globals.css";
 
-const inter = Inter({
-  subsets: ["latin"],
-  variable: "--font-inter",
-  display: "swap",
-});
-
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ["latin"],
-  variable: "--font-jetbrains-mono",
-  display: "swap",
-});
-
 export const metadata: Metadata = {
-  title: "TokenShield | FinOps & Gateway Console",
+  title: "TokenShield | High-Concurrency LLM API Gateway",
   description:
-    "High-Concurrency LLM API Gateway with Intent-Verified Semantic Caching, Loop Detection, and Cost-Anomaly Circuit Breaking.",
+    "Intent-Verified Semantic Caching, Loop Detection, PII Redaction, and Cost-Anomaly Circuit Breaking in one drop-in gateway.",
 };
 
 export default function RootLayout({
@@ -28,11 +14,18 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`dark ${inter.variable} ${jetbrainsMono.variable}`}>
-      <body className="min-h-screen bg-canvas text-on-surface font-body antialiased">
-        <TokenShieldProvider>
-          <AppShell>{children}</AppShell>
-        </TokenShieldProvider>
+    <html lang="en" className="dark scroll-smooth">
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        {/* eslint-disable-next-line @next/next/no-page-custom-font */}
+        <link
+          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+          rel="stylesheet"
+        />
+      </head>
+      <body className="min-h-screen bg-canvas text-on-surface font-body antialiased selection:bg-primary/30 selection:text-on-surface">
+        <AuthProvider>{children}</AuthProvider>
       </body>
     </html>
   );

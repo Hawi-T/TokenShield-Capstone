@@ -2,7 +2,7 @@
 
 import React, { Suspense, useState } from "react";
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   Activity,
   Check,
@@ -10,42 +10,45 @@ import {
   Copy,
   Gauge,
   KeyRound,
-  MoreHorizontal,
+  LogOut,
   Plus,
   ReceiptText,
   Shield,
+  ShieldCheck,
   Terminal,
   TriangleAlert,
   X,
 } from "lucide-react";
 import { createApiKey } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
 import type { TimeRange } from "@/lib/types";
 import { SimulatedBadge } from "./SimulatedBadge";
 import { useTokenShield } from "./TokenShieldContext";
 
 const PAGE_TITLES: Record<string, string> = {
-  "/": "FinOps Overview",
-  "/playground": "Live Demo Playground",
-  "/logs": "Request & Security Audit Logs",
-  "/keys": "API Keys & Budget Guardrails",
-  "/resilience": "Resilience & Benchmarks",
+  "/dashboard": "FinOps Overview",
+  "/dashboard/playground": "Live Demo Playground",
+  "/dashboard/logs": "Request & Security Audit Logs",
+  "/dashboard/keys": "API Keys & Budget Guardrails",
+  "/dashboard/resilience": "Resilience & Security Policies",
+  "/dashboard/benchmarks": "Benchmarks (3-Baseline)",
 };
 
 const TIME_RANGES: TimeRange[] = ["1h", "24h", "7d", "30d"];
 
 const NAV_LINKS = [
-  { href: "/", label: "FinOps Overview", icon: Activity, key: "overview" },
-  { href: "/playground", label: "Live Playground", icon: Terminal, key: "playground" },
-  { href: "/logs", label: "Request Logs", icon: ReceiptText, key: "logs" },
-  { href: "/keys", label: "API Keys & Budgets", icon: KeyRound, key: "keys" },
+  { href: "/dashboard", label: "FinOps Overview", icon: Activity, key: "overview" },
+  { href: "/dashboard/playground", label: "Live Playground", icon: Terminal, key: "playground" },
+  { href: "/dashboard/logs", label: "Request Logs", icon: ReceiptText, key: "logs" },
+  { href: "/dashboard/keys", label: "API Keys & Budgets", icon: KeyRound, key: "keys" },
   {
-    href: "/resilience?tab=policies",
+    href: "/dashboard/resilience",
     label: "Resilience & Security",
     icon: Shield,
     key: "policies",
   },
   {
-    href: "/resilience?tab=benchmarks",
+    href: "/dashboard/benchmarks",
     label: "Benchmarks (3-Baseline)",
     icon: Gauge,
     key: "benchmarks",
@@ -57,12 +60,17 @@ function SidebarNav({ pathname }: { pathname: string }) {
   const tab = searchParams.get("tab");
 
   const isNavActive = (key: string) => {
-    if (key === "overview") return pathname === "/";
-    if (key === "playground") return pathname.startsWith("/playground");
-    if (key === "logs") return pathname.startsWith("/logs");
-    if (key === "keys") return pathname.startsWith("/keys");
-    if (key === "policies") return pathname === "/resilience" && tab === "policies";
-    if (key === "benchmarks") return pathname === "/resilience" && tab !== "policies";
+    if (key === "overview") return pathname === "/dashboard";
+    if (key === "playground") return pathname.startsWith("/dashboard/playground");
+    if (key === "logs") return pathname.startsWith("/dashboard/logs");
+    if (key === "keys") return pathname.startsWith("/dashboard/keys");
+    if (key === "policies")
+      return pathname === "/dashboard/resilience" && tab !== "benchmarks";
+    if (key === "benchmarks")
+      return (
+        pathname.startsWith("/dashboard/benchmarks") ||
+        (pathname === "/dashboard/resilience" && tab === "benchmarks")
+      );
     return false;
   };
 
@@ -96,6 +104,8 @@ function SidebarNav({ pathname }: { pathname: string }) {
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
+  const { session, signOut } = useAuth();
   const {
     projects,
     selectedProject,
@@ -291,15 +301,58 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </span>
           </div>
 
-          {/* User Profile */}
-          <div className="flex items-center gap-2.5 pt-1 px-1">
-            <div className="w-7 h-7 rounded-full bg-surface-elevated border border-border flex items-center justify-center shrink-0">
-              <span className="font-mono text-mono-sm text-on-surface">SG</span>
+          {/* User Profile & Session Controls */}
+          <div className="flex flex-col gap-2 pt-1 px-1">
+            <div className="flex items-center gap-2.5">
+              <div className="w-7 h-7 rounded-full bg-surface-elevated border border-border flex items-center justify-center shrink-0">
+                <span className="font-mono text-mono-sm text-on-surface">
+                  {(session?.name || "SG")
+                    .split(" ")
+                    .map((n) => n[0])
+                    .join("")
+                    .slice(0, 2)
+                    .toUpperCase()}
+                </span>
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="font-title text-title-sm text-on-surface truncate">
+                  {session?.name || "Samuel G."}
+                </p>
+                <div className="flex items-center gap-1.5">
+                  <span
+                    className={`font-mono text-[10px] uppercase px-1.5 py-0.2 rounded ${
+                      session?.role === "admin"
+                        ? "bg-primary-container text-on-primary-container"
+                        : "bg-surface-elevated text-on-surface-muted border border-border"
+                    }`}
+                  >
+                    {session?.role || "developer"}
+                  </span>
+                </div>
+              </div>
+              <button
+                type="button"
+                title="Sign Out"
+                aria-label="Sign Out"
+                onClick={() => {
+                  signOut();
+                  router.push("/login");
+                }}
+                className="p-1.5 rounded text-on-surface-muted hover:text-error hover:bg-error-container/50 transition-colors"
+              >
+                <LogOut className="w-4 h-4" aria-hidden="true" />
+              </button>
             </div>
-            <div className="min-w-0 flex-1">
-              <p className="font-title text-title-sm text-on-surface truncate">Samuel G.</p>
-            </div>
-            <MoreHorizontal className="w-4 h-4 text-on-surface-muted" aria-hidden="true" />
+
+            {session?.role === "admin" && (
+              <Link
+                href="/admin"
+                className="inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded bg-primary-container/60 border border-primary/40 font-label text-label-sm text-on-primary-container hover:bg-primary-container transition-colors"
+              >
+                <ShieldCheck className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
+                <span>Switch to Admin</span>
+              </Link>
+            )}
           </div>
         </div>
       </aside>

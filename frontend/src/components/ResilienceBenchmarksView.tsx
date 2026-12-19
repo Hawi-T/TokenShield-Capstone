@@ -15,10 +15,15 @@ import {
 } from "@/lib/mockData";
 import type { BlockedReasonBreakdown, ProviderUsageBreakdown } from "@/lib/types";
 
-function ResilienceBenchmarksContent() {
+function ResilienceBenchmarksContent({
+  defaultTab = "policies",
+}: {
+  defaultTab?: "policies" | "benchmarks";
+}) {
   const searchParams = useSearchParams();
+  const paramTab = searchParams.get("tab");
   const initialTab =
-    searchParams.get("tab") === "policies" ? "policies" : "benchmarks";
+    paramTab === "policies" || paramTab === "benchmarks" ? paramTab : defaultTab;
 
   const [activeTab, setActiveTab] = useState<"policies" | "benchmarks">(initialTab);
   const { selectedProjectId, projectsLive, timeRange } = useTokenShield();
@@ -475,7 +480,11 @@ function ResilienceBenchmarksContent() {
   );
 }
 
-export default function ResilienceBenchmarksPage() {
+export function ResilienceBenchmarksView({
+  defaultTab = "policies",
+}: {
+  defaultTab?: "policies" | "benchmarks";
+}) {
   return (
     <Suspense
       fallback={
@@ -484,7 +493,7 @@ export default function ResilienceBenchmarksPage() {
         </div>
       }
     >
-      <ResilienceBenchmarksContent />
+      <ResilienceBenchmarksContent defaultTab={defaultTab} />
     </Suspense>
   );
 }
