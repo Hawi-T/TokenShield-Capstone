@@ -193,15 +193,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src="/images/tokenshield-icon.png"
-                alt="TokenShield"
+                alt="Kella | ኬላ"
                 width={24}
                 height={24}
                 className="w-6 h-6 object-contain"
               />
             </div>
-            <span className="font-title text-title-sm tracking-tight font-bold">
-              <span className="text-on-surface">Token</span>
-              <span className="text-cyan-400">Shield</span>
+            <span className="font-title text-title-sm tracking-tight font-bold whitespace-nowrap">
+              <span className="text-on-surface">Kella</span>
+              <span className="text-amber-400/90 mx-1 font-normal">|</span>
+              <span className="text-cyan-400">ኬላ</span>
             </span>
           </Link>
 

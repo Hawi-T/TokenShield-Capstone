@@ -23,7 +23,7 @@ export default function PublicBenchmarksPage() {
             </h1>
             <p className="font-body text-body-md text-on-surface-muted">
               Evaluated across exact repeats, paraphrases, and negated/adversarial traps comparing
-              Pass-Through, Exact-Match SHA-256, Flat Cosine, and TokenShield.
+              Pass-Through, Exact-Match SHA-256, Flat Cosine, and Kella | ኬላ.
             </p>
           </div>
 
@@ -55,7 +55,7 @@ export default function PublicBenchmarksPage() {
               <div className="flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 rounded-sm bg-success" aria-hidden="true" />
                 <span className="font-label text-label-sm text-on-surface">
-                  TokenShield Hit Rate (68.4%)
+                  Kella | ኬላ Hit Rate (68.4%)
                 </span>
               </div>
               <div className="flex items-center gap-1.5">
@@ -110,7 +110,7 @@ export default function PublicBenchmarksPage() {
                     Flat Cosine
                   </th>
                   <th className="px-4 py-2.5 font-label text-label-sm uppercase text-success">
-                    TokenShield
+                    Kella | ኬላ
                   </th>
                 </tr>
               </thead>

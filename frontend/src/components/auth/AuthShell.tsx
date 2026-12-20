@@ -67,7 +67,7 @@ export function AuthShell({ title, subtitle, children }: AuthShellProps) {
               Protect every LLM call with deterministic FinOps guardrails.
             </h2>
             <p className="font-body text-body-md text-on-surface-muted">
-              Drop TokenShield in front of OpenAI, Gemini, or local Ollama in one line of code.
+              Drop Kella | ኬላ in front of OpenAI, Gemini, or local Ollama in one line of code.
             </p>
           </div>
 

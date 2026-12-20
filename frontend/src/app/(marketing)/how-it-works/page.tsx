@@ -117,7 +117,7 @@ export default function HowItWorksPage() {
               Frozen Middleware Pipeline
             </span>
             <h1 className="font-headline text-3xl sm:text-4xl font-semibold tracking-tight text-on-surface">
-              How TokenShield Protects Every Request
+              How Kella | ኬላ Protects Every Request
             </h1>
             <p className="font-body text-body-md text-on-surface-muted">
               Select a runtime scenario below to trace how requests move through the deterministic

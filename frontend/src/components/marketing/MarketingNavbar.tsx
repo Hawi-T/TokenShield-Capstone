@@ -20,13 +20,22 @@ export function MarketingNavbar() {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
 
+  const isHome = pathname === "/";
+
   const isActive = (href: string) => {
     if (href === "/") return pathname === "/";
     return pathname === href || pathname.startsWith(`${href}/`);
   };
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-border/80 bg-canvas/85 backdrop-blur-md">
+    <header
+      className={cn(
+        "z-40 w-full transition-colors",
+        isHome
+          ? "fixed top-0 left-0 right-0 bg-transparent border-b border-transparent"
+          : "sticky top-0 bg-canvas/85 backdrop-blur-md border-b border-border/80"
+      )}
+    >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
         <TokenShieldLogo href="/" pulse />
 
@@ -42,8 +51,10 @@ export function MarketingNavbar() {
                 className={cn(
                   "px-3 py-1.5 rounded font-label text-label-lg transition-colors",
                   active
-                    ? "bg-surface-elevated border border-border text-on-surface"
-                    : "border border-transparent text-on-surface-muted hover:text-on-surface hover:bg-surface/70"
+                    ? isHome
+                      ? "bg-surface/65 backdrop-blur-md border border-border/70 text-on-surface"
+                      : "bg-surface-elevated border border-border text-on-surface"
+                    : "border border-transparent text-on-surface-muted hover:text-on-surface hover:bg-surface/50"
                 )}
               >
                 {route.label}
@@ -56,7 +67,7 @@ export function MarketingNavbar() {
         <div className="hidden md:flex items-center gap-3">
           <Link
             href="/login"
-            className="px-3.5 py-2 rounded font-label text-label-lg text-on-surface-muted hover:text-on-surface hover:bg-surface-elevated transition-colors"
+            className="px-3.5 py-2 rounded font-label text-label-lg text-on-surface-muted hover:text-on-surface hover:bg-surface/60 transition-colors"
           >
             Sign In
           </Link>
@@ -75,7 +86,7 @@ export function MarketingNavbar() {
           aria-label="Toggle navigation menu"
           aria-expanded={mobileOpen}
           onClick={() => setMobileOpen((prev) => !prev)}
-          className="md:hidden p-2 rounded bg-surface border border-border text-on-surface-muted hover:text-on-surface"
+          className="md:hidden p-2 rounded bg-surface/80 backdrop-blur-md border border-border text-on-surface-muted hover:text-on-surface"
         >
           {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
         </button>
@@ -83,7 +94,7 @@ export function MarketingNavbar() {
 
       {/* Mobile Menu Drawer */}
       {mobileOpen && (
-        <div className="md:hidden border-t border-border bg-surface px-4 py-4 flex flex-col gap-2">
+        <div className="md:hidden border-t border-border bg-surface/95 backdrop-blur-md px-4 py-4 flex flex-col gap-2">
           {NAV_ROUTES.map((route) => {
             const active = isActive(route.href);
             return (

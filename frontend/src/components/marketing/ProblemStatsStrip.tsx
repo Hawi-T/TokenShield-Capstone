@@ -18,7 +18,7 @@ const PROBLEM_STATS = [
   },
   {
     value: "~18% vs 60%+",
-    label: "exact SHA-256 cache hit ceiling compared to TokenShield two-stage semantic caching",
+    label: "exact SHA-256 cache hit ceiling compared to Kella | ኬላ two-stage semantic caching",
     tone: "text-success",
     icon: Layers,
   },

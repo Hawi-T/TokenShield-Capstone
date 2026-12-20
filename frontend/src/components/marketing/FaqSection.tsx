@@ -5,20 +5,20 @@ import { ChevronDown } from "lucide-react";
 
 const FAQS = [
   {
-    q: "How much latency does TokenShield add to requests?",
+    q: "How much latency does Kella | ኬላ add to requests?",
     a: "On Tier-1 exact hits and Tier-2 HNSW semantic hits, p95 latency stays under 45ms (measured at 38ms avg) versus 1,420ms+ on live upstream LLM inference. On cache misses, middleware checks add ~6-8ms.",
   },
   {
     q: "How does Stage-2 verification stop false-positive cache hits on negated prompts?",
-    a: "Flat cosine similarity often scores 'How do I open...' vs 'How do I close...' above 0.90. TokenShield runs a fast Stage-2 IntentVerifier inspecting negation polarity and entity tokens so contradictory meanings trigger an upstream pass instead of serving wrong answers (< 2% FP target).",
+    a: "Flat cosine similarity often scores 'How do I open...' vs 'How do I close...' above 0.90. Kella | ኬላ runs a fast Stage-2 IntentVerifier inspecting negation polarity and entity tokens so contradictory meanings trigger an upstream pass instead of serving wrong answers (< 2% FP target).",
   },
   {
     q: "Are plaintext API keys stored in PostgreSQL?",
-    a: "Never. TokenShield generates ts_live_... credentials once upon issuance, displays the secret once in the UI, and persists only a peppered/salted SHA-256 hex digest + key prefix checked via constant-time comparison.",
+    a: "Never. Kella | ኬላ generates ts_live_... credentials once upon issuance, displays the secret once in the UI, and persists only a peppered/salted SHA-256 hex digest + key prefix checked via constant-time comparison.",
   },
   {
     q: "Can we test everything locally with zero paid OpenAI or cloud billing?",
-    a: "Yes. TokenShield runs on a 100% open-source stack (FastAPI, PostgreSQL 16, Redis 7, local sentence-transformers + hnswlib, and a deterministic Mock LLM server supporting normal, 429, and 500 failover simulation).",
+    a: "Yes. Kella | ኬላ runs on a 100% open-source stack (FastAPI, PostgreSQL 16, Redis 7, local sentence-transformers + hnswlib, and a deterministic Mock LLM server supporting normal, 429, and 500 failover simulation).",
   },
 ];
 

@@ -73,7 +73,7 @@ export function SpendSavingsChart({ data, savedUsdTotal }: SpendSavingsChartProp
             formatter={(value: unknown, name: unknown) => {
               const num = typeof value === "number" ? value : Number(value ?? 0);
               const label =
-                name === "uncachedSpend" ? "Uncached Baseline" : "TokenShield Actual";
+                name === "uncachedSpend" ? "Uncached Baseline" : "Kella | ኬላ Actual";
               return [`$${num.toFixed(2)}`, label];
             }}
           />

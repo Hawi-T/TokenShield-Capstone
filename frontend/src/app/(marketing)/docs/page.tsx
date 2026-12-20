@@ -78,7 +78,7 @@ const ERROR_CODES = [
 
 const API_ENDPOINTS = [
   { method: "GET", path: "/health", desc: "Checks PostgreSQL & Redis connectivity (returns 200 or 503)." },
-  { method: "POST", path: "/v1/chat/completions", desc: "OpenAI-compatible proxy enforcing the 7-stage TokenShield pipeline." },
+  { method: "POST", path: "/v1/chat/completions", desc: "OpenAI-compatible proxy enforcing the 7-stage Kella | ኬላ pipeline." },
   { method: "GET / POST", path: "/api/v1/projects", desc: "List or create isolated tenant projects with budgets & RPM limits." },
   { method: "GET / POST", path: "/api/v1/projects/{id}/keys", desc: "List key metadata or issue new salted SHA-256 ts_live_... keys." },
   { method: "GET", path: "/api/v1/analytics/summary", desc: "Aggregated spend, net savings, hit rate, and p95/avg latency." },
@@ -139,7 +139,7 @@ export default function DocsPage() {
               1-Line Drop-In Integration
             </h1>
             <p className="font-body text-body-md text-on-surface-muted leading-relaxed">
-              TokenShield exposes an OpenAI-compatible{" "}
+              Kella | ኬላ exposes an OpenAI-compatible{" "}
               <code className="font-mono text-primary">POST /v1/chat/completions</code> endpoint.
               Point your existing client&apos;s <code className="font-mono text-on-surface">base_url</code>{" "}
               to <code className="font-mono text-on-surface">http://localhost:8000/v1</code> and pass

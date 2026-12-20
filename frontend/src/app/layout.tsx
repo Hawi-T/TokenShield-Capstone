@@ -3,9 +3,9 @@ import { AuthProvider } from "@/lib/auth";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "TokenShield | High-Concurrency LLM API Gateway",
+  title: "Kella | ኬላ — Intelligent AI API Gateway",
   description:
-    "Intent-Verified Semantic Caching, Loop Detection, PII Redaction, and Cost-Anomaly Circuit Breaking in one drop-in gateway.",
+    "Control every token before it costs you. Intent-Verified Semantic Caching, Loop Detection, PII Redaction, and Cost-Anomaly Circuit Breaking.",
   icons: {
     icon: [
       { url: "/favicon.ico", sizes: "any" },
@@ -14,21 +14,21 @@ export const metadata: Metadata = {
     apple: "/images/tokenshield-icon.png",
   },
   openGraph: {
-    title: "TokenShield | Intelligent AI API Gateway",
-    description: "Secure • Efficient • Intent-Aware LLM API Gateway",
+    title: "Kella | ኬላ — Intelligent AI API Gateway",
+    description: "Control every token before it costs you.",
     images: [
       {
         url: "/images/tokenshield-banner.png",
         width: 1024,
         height: 1024,
-        alt: "TokenShield — Kella Intelligent AI API Gateway",
+        alt: "Kella | ኬላ — Intelligent AI API Gateway",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "TokenShield | Intelligent AI API Gateway",
-    description: "Secure • Efficient • Intent-Aware LLM API Gateway",
+    title: "Kella | ኬላ — Intelligent AI API Gateway",
+    description: "Control every token before it costs you.",
     images: ["/images/tokenshield-banner.png"],
   },
 };

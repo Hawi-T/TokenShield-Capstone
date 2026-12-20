@@ -30,19 +30,17 @@ export function TokenShieldLogo({
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src="/images/tokenshield-icon.png"
-          alt="TokenShield"
+          alt="Kella | ኬላ"
           width={28}
           height={28}
           className="w-7 h-7 object-contain relative z-10"
         />
       </div>
       <div className="flex items-center gap-1.5">
-        <span className="font-title text-[16px] font-bold tracking-tight">
-          <span className="text-on-surface">Token</span>
-          <span className="text-cyan-400">Shield</span>
-        </span>
-        <span className="hidden sm:inline-block font-mono text-[10px] px-1.5 py-0.5 rounded bg-surface-elevated border border-border text-on-surface-muted">
-          v1.0
+        <span className="font-title text-[16px] font-bold tracking-tight whitespace-nowrap">
+          <span className="text-on-surface">Kella</span>
+          <span className="text-amber-400/90 mx-1.5 font-normal">|</span>
+          <span className="text-cyan-400">ኬላ</span>
         </span>
       </div>
     </Link>

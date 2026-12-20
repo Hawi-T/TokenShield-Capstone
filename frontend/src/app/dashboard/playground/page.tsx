@@ -370,7 +370,7 @@ export default function LivePlaygroundPage() {
             className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded bg-primary text-on-primary font-label text-label-lg whitespace-nowrap transition-colors duration-state-change ease-state-change hover:opacity-90 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             <Play className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>{sending ? "Dispatching..." : "Send through TokenShield"}</span>
+            <span>{sending ? "Dispatching..." : "Send through Kella | ኬላ"}</span>
           </button>
         </div>
       </section>

@@ -60,7 +60,7 @@ export default function LoginPage() {
 
   return (
     <AuthShell
-      title="Sign in to TokenShield"
+      title="Sign in to Kella | ኬላ"
       subtitle="Access your FinOps analytics, semantic cache telemetry, and API key guardrails."
     >
       <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">

@@ -92,7 +92,7 @@ function SignupFormContent() {
 
   return (
     <AuthShell
-      title="Create your TokenShield workspace"
+      title="Create your Kella | ኬላ workspace"
       subtitle="Start caching prompts in < 45ms and halting runaway agent loops."
     >
       <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-3.5">
@@ -265,7 +265,7 @@ export default function SignupPage() {
     <Suspense
       fallback={
         <div className="min-h-screen bg-canvas flex items-center justify-center font-mono text-mono-sm text-on-surface-muted">
-          Loading TokenShield signup...
+          Loading Kella | ኬላ signup...
         </div>
       }
     >

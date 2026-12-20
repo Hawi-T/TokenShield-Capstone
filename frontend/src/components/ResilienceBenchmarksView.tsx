@@ -304,7 +304,7 @@ function ResilienceBenchmarksContent({
                 <div className="flex items-center gap-1.5">
                   <span className="w-2.5 h-2.5 rounded-sm bg-success shrink-0" aria-hidden="true" />
                   <span className="font-label text-label-sm text-on-surface">
-                    TokenShield Hit Rate (%)
+                    Kella | ኬላ Hit Rate (%)
                   </span>
                 </div>
                 <div className="flex items-center gap-1.5">
@@ -418,7 +418,7 @@ function ResilienceBenchmarksContent({
                       Flat Cosine
                     </th>
                     <th className="px-4 py-2.5 font-label text-label-sm uppercase text-success">
-                      TokenShield (Measured)
+                      Kella | ኬላ (Measured)
                     </th>
                   </tr>
                 </thead>

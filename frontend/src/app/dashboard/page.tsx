@@ -308,7 +308,7 @@ export default function FinOpsOverviewPage() {
             <div className="flex flex-col gap-1">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="font-headline text-headline-md text-on-surface">
-                  Cumulative Spend: TokenShield vs. Uncached Baseline
+                  Cumulative Spend: Kella | ኬላ vs. Uncached Baseline
                 </h2>
                 {!seriesLive && <SimulatedBadge />}
               </div>
@@ -329,7 +329,7 @@ export default function FinOpsOverviewPage() {
               <div className="flex items-center gap-2">
                 <span className="w-4 h-0.5 bg-success inline-block" aria-hidden="true" />
                 <span className="font-mono text-mono-sm text-success tabular-nums">
-                  TokenShield Actual (${summary.total_cost_usd.toFixed(2)})
+                  Kella | ኬላ Actual (${summary.total_cost_usd.toFixed(2)})
                 </span>
               </div>
             </div>
