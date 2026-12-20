@@ -108,7 +108,7 @@ export default function HowItWorksPage() {
   const flow = FLOW_MODES.find((m) => m.id === activeMode) ?? FLOW_MODES[0];
 
   return (
-    <div className="py-16 bg-canvas">
+    <div className="py-16 bg-transparent">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col gap-10">
         {/* Header */}
         <div className="flex flex-wrap items-end justify-between gap-4">
@@ -135,7 +135,7 @@ export default function HowItWorksPage() {
         </div>
 
         {/* Interactive Mode Tabs */}
-        <div className="bg-surface border border-border rounded-lg p-5 sm:p-6 flex flex-col gap-6">
+        <div className="bg-[#111114]/80 backdrop-blur-md border border-border rounded-lg p-5 sm:p-6 flex flex-col gap-6">
           <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-border">
             <div role="tablist" aria-label="Pipeline scenarios" className="flex flex-wrap gap-2">
               {FLOW_MODES.map((mode) => {

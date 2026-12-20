@@ -3,7 +3,7 @@ import { TokenShieldLogo } from "./TokenShieldLogo";
 
 export function MarketingFooter() {
   return (
-    <footer className="bg-surface border-t border-border py-10">
+    <footer className="relative z-10 bg-[#111114]/80 backdrop-blur-md border-t border-border py-10">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
         <div className="space-y-2">
           <TokenShieldLogo href="/" />

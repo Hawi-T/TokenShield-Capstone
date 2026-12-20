@@ -71,7 +71,7 @@ export function BentoFeatures() {
   const prefersReduced = useReducedMotion();
 
   return (
-    <section id="features" className="py-20 bg-canvas border-b border-border">
+    <section id="features" className="py-20 bg-transparent border-b border-border/80">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col gap-10">
         <div className="max-w-2xl space-y-2">
           <span className="font-mono text-mono-sm uppercase text-primary">
@@ -97,7 +97,7 @@ export function BentoFeatures() {
                 viewport={{ once: true, amount: 0.2 }}
                 transition={{ duration: 0.35, delay: idx * 0.05 }}
                 whileHover={prefersReduced ? undefined : { y: -3 }}
-                className={`group relative bg-surface border border-border hover:border-primary/60 rounded-md p-6 flex flex-col justify-between gap-4 transition-colors duration-200 hover:shadow-[0_0_28px_rgba(59,130,246,0.12)] ${feat.span}`}
+                className={`group relative bg-[#111114]/80 backdrop-blur-md border border-border hover:border-primary/60 rounded-md p-6 flex flex-col justify-between gap-4 transition-colors duration-200 hover:shadow-[0_0_28px_rgba(59,130,246,0.12)] ${feat.span}`}
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="w-10 h-10 rounded-md bg-canvas border border-border flex items-center justify-center text-primary group-hover:border-primary/50 transition-colors">

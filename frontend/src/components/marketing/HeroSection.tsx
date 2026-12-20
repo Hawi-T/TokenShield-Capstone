@@ -13,9 +13,9 @@ export function HeroSection() {
   const showFallback = Boolean(prefersReduced) || (desktopFailed && mobileFailed);
 
   return (
-    <section id="how-it-works" className="bg-[#09090B] border-b border-border">
+    <section id="how-it-works" className="relative border-b border-border/80">
       {/* Full-Screen Unobstructed Looping Video Frame */}
-      <div className="relative w-full h-screen min-h-[640px] overflow-hidden bg-[#09090B]">
+      <div className="relative z-10 w-full h-screen min-h-[640px] overflow-hidden bg-[#09090B]">
         {/* Obsidian Ambient Fallback */}
         <div
           className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(59,130,246,0.16)_0%,rgba(16,185,129,0.08)_38%,rgba(9,9,11,0)_72%)]"

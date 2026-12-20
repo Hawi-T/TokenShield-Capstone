@@ -11,7 +11,7 @@ export function ProblemStatsStrip() {
   return (
     <section
       aria-label="The Cost of Unguarded AI"
-      className="py-16 bg-canvas border-b border-border"
+      className="py-16 bg-transparent border-b border-border/80"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col items-center gap-8">
         <span className="inline-flex items-center px-3.5 py-1 rounded-full bg-surface border border-border font-mono text-[11px] uppercase tracking-widest text-on-surface-muted">
@@ -25,7 +25,7 @@ export function ProblemStatsStrip() {
             whileInView={prefersReduced ? undefined : { opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 0.2 }}
             transition={{ duration: 0.35 }}
-            className="bg-surface border border-border rounded-lg p-6 flex flex-col items-center text-center justify-between gap-4 hover:border-warning/40 transition-colors"
+            className="bg-[#111114]/80 backdrop-blur-md border border-border rounded-lg p-6 flex flex-col items-center text-center justify-between gap-4 hover:border-warning/40 transition-colors"
           >
             <div className="relative w-32 h-32 flex items-center justify-center">
               <svg viewBox="0 0 120 120" className="w-full h-full -rotate-90" aria-hidden="true">
@@ -76,7 +76,7 @@ export function ProblemStatsStrip() {
             whileInView={prefersReduced ? undefined : { opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 0.2 }}
             transition={{ duration: 0.35, delay: 0.08 }}
-            className="bg-surface border border-border rounded-lg p-6 flex flex-col items-center text-center justify-between gap-4 hover:border-error/40 transition-colors"
+            className="bg-[#111114]/80 backdrop-blur-md border border-border rounded-lg p-6 flex flex-col items-center text-center justify-between gap-4 hover:border-error/40 transition-colors"
           >
             <div className="relative w-44 h-32 flex flex-col items-center justify-end pb-2">
               <svg viewBox="0 0 180 100" className="w-full h-24 overflow-visible" aria-hidden="true">
@@ -122,7 +122,7 @@ export function ProblemStatsStrip() {
             whileInView={prefersReduced ? undefined : { opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 0.2 }}
             transition={{ duration: 0.35, delay: 0.16 }}
-            className="bg-surface border border-border rounded-lg p-6 flex flex-col items-center text-center justify-between gap-4 hover:border-primary/40 transition-colors"
+            className="bg-[#111114]/80 backdrop-blur-md border border-border rounded-lg p-6 flex flex-col items-center text-center justify-between gap-4 hover:border-primary/40 transition-colors"
           >
             <div className="relative w-32 h-32 flex items-center justify-center">
               <svg viewBox="0 0 120 120" className="w-full h-full" aria-hidden="true">

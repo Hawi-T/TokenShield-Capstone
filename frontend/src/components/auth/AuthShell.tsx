@@ -5,6 +5,7 @@ import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
 import { ArrowLeft, CheckCircle2, ShieldAlert, TrendingDown } from "lucide-react";
 import { TokenShieldLogo } from "@/components/marketing/TokenShieldLogo";
+import { AntigravityBackground } from "@/components/ui/AntigravityBackground";
 
 interface AuthShellProps {
   title: string;
@@ -22,9 +23,11 @@ export function AuthShell({ title, subtitle, children }: AuthShellProps) {
   const prefersReduced = useReducedMotion();
 
   return (
-    <div className="min-h-screen bg-canvas text-on-surface grid grid-cols-1 lg:grid-cols-2">
+    <div className="relative min-h-screen text-on-surface grid grid-cols-1 lg:grid-cols-2">
+      <AntigravityBackground intensity={0.65} />
+
       {/* Left Brand Panel (Desktop) */}
-      <aside className="hidden lg:flex relative overflow-hidden flex-col justify-between p-10 bg-surface border-r border-border">
+      <aside className="hidden lg:flex relative z-10 overflow-hidden flex-col justify-between p-10 bg-[#111114]/70 backdrop-blur-md border-r border-border">
         {/* Subtle Grid + Ambient Radial Glow */}
         <div
           className="pointer-events-none absolute inset-0 opacity-25"
@@ -120,7 +123,7 @@ export function AuthShell({ title, subtitle, children }: AuthShellProps) {
       </aside>
 
       {/* Right Auth Form Container */}
-      <main className="flex flex-col justify-center items-center px-6 py-10 sm:px-10">
+      <main className="relative z-10 flex flex-col justify-center items-center px-6 py-10 sm:px-10">
         <div className="w-full max-w-md flex flex-col gap-6">
           <div className="flex items-center justify-between lg:hidden">
             <TokenShieldLogo href="/" pulse />
@@ -136,7 +139,7 @@ export function AuthShell({ title, subtitle, children }: AuthShellProps) {
             initial={prefersReduced ? false : { opacity: 0, y: 14 }}
             animate={prefersReduced ? undefined : { opacity: 1, y: 0 }}
             transition={{ duration: 0.35, ease: "easeOut" }}
-            className="bg-surface border border-border rounded-md p-6 sm:p-7 flex flex-col gap-5 shadow-xl"
+            className="bg-[#111114]/80 backdrop-blur-md border border-border rounded-md p-6 sm:p-7 flex flex-col gap-5 shadow-xl"
           >
             <header className="flex flex-col gap-1">
               <h1 className="font-headline text-headline-lg text-on-surface">{title}</h1>

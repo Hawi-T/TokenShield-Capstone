@@ -36,7 +36,7 @@ export default function FeaturesPage() {
     <>
       <BentoFeatures />
 
-      <section className="py-16 bg-surface/40">
+      <section className="py-16 bg-transparent">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col gap-8">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div className="space-y-1.5">
@@ -64,7 +64,7 @@ export default function FeaturesPage() {
                   whileInView={prefersReduced ? undefined : { opacity: 1, y: 0 }}
                   viewport={{ once: true, amount: 0.2 }}
                   transition={{ duration: 0.3, delay: idx * 0.06 }}
-                  className="bg-canvas border border-border rounded-md p-5 flex flex-col gap-3"
+                  className="bg-[#111114]/80 backdrop-blur-md border border-border rounded-md p-5 flex flex-col gap-3"
                 >
                   <div className="flex items-center justify-between">
                     <div className="w-9 h-9 rounded bg-surface border border-border flex items-center justify-center text-primary">

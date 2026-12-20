@@ -26,7 +26,7 @@ export function FaqSection() {
   const [openIndex, setOpenIndex] = useState<number | null>(0);
 
   return (
-    <section className="py-16 bg-canvas">
+    <section className="py-16 bg-transparent">
       <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col gap-6">
         <div className="text-center space-y-2">
           <span className="font-mono text-mono-sm uppercase text-primary">FAQ</span>
@@ -35,7 +35,7 @@ export function FaqSection() {
           </h2>
         </div>
 
-        <div className="divide-y divide-border border border-border rounded-lg bg-surface overflow-hidden">
+        <div className="divide-y divide-border border border-border rounded-lg bg-[#111114]/80 backdrop-blur-md overflow-hidden">
           {FAQS.map((item, idx) => {
             const isOpen = openIndex === idx;
             return (

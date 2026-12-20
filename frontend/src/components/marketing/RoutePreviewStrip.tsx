@@ -70,7 +70,7 @@ export function RoutePreviewStrip() {
   const prefersReduced = useReducedMotion();
 
   return (
-    <section className="py-16 bg-canvas">
+    <section className="py-16 bg-transparent">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col gap-10">
         {/* Section Heading */}
         <div className="flex flex-col items-start gap-2">
@@ -93,7 +93,7 @@ export function RoutePreviewStrip() {
           >
             <Link
               href="/features"
-              className="group h-full bg-surface border border-border hover:border-primary/60 rounded-lg p-6 flex flex-col justify-between gap-5 transition-colors hover:bg-surface-elevated/60"
+              className="group h-full bg-[#111114]/80 backdrop-blur-md border border-border hover:border-primary/60 rounded-lg p-6 flex flex-col justify-between gap-5 transition-colors hover:bg-surface-elevated/80"
             >
               <div className="flex items-center justify-between">
                 <h3 className="font-headline text-headline-md text-on-surface">
@@ -133,7 +133,7 @@ export function RoutePreviewStrip() {
           >
             <Link
               href="/how-it-works"
-              className="group h-full bg-surface border border-border hover:border-success/60 rounded-lg p-6 flex flex-col justify-between gap-5 transition-colors hover:bg-surface-elevated/60"
+              className="group h-full bg-[#111114]/80 backdrop-blur-md border border-border hover:border-success/60 rounded-lg p-6 flex flex-col justify-between gap-5 transition-colors hover:bg-surface-elevated/80"
             >
               <div className="flex items-center justify-between">
                 <h3 className="font-headline text-headline-md text-on-surface">
@@ -200,7 +200,7 @@ export function RoutePreviewStrip() {
           >
             <Link
               href="/benchmarks"
-              className="group h-full bg-surface border border-border hover:border-primary/60 rounded-lg p-6 flex flex-col justify-between gap-5 transition-colors hover:bg-surface-elevated/60"
+              className="group h-full bg-[#111114]/80 backdrop-blur-md border border-border hover:border-primary/60 rounded-lg p-6 flex flex-col justify-between gap-5 transition-colors hover:bg-surface-elevated/80"
             >
               <div className="flex items-center justify-between gap-2">
                 <h3 className="font-headline text-headline-md text-on-surface">Benchmarks</h3>
@@ -319,7 +319,7 @@ export function RoutePreviewStrip() {
           transition={{ duration: 0.4 }}
           className="relative rounded-xl p-[1px] bg-gradient-to-r from-indigo-500/40 via-purple-500/35 to-amber-500/40"
         >
-          <div className="rounded-[11px] bg-surface/95 px-6 py-7 sm:px-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+          <div className="rounded-[11px] bg-[#111114]/85 backdrop-blur-md px-6 py-7 sm:px-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
             <div className="space-y-2.5">
               <h2 className="font-headline text-2xl sm:text-3xl font-semibold text-on-surface">
                 Ready to cut your LLM bill?

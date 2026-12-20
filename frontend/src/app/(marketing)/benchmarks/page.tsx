@@ -10,7 +10,7 @@ export default function PublicBenchmarksPage() {
   const prefersReduced = useReducedMotion();
 
   return (
-    <div className="py-16 bg-canvas">
+    <div className="py-16 bg-transparent">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col gap-8">
         {/* Header */}
         <div className="flex flex-wrap items-end justify-between gap-4">
@@ -42,7 +42,7 @@ export default function PublicBenchmarksPage() {
           initial={prefersReduced ? false : { opacity: 0, y: 14 }}
           animate={prefersReduced ? undefined : { opacity: 1, y: 0 }}
           transition={{ duration: 0.35 }}
-          className="bg-surface border border-border rounded-lg p-5 sm:p-6 flex flex-col gap-5"
+          className="bg-[#111114]/80 backdrop-blur-md border border-border rounded-lg p-5 sm:p-6 flex flex-col gap-5"
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-4">
@@ -74,7 +74,7 @@ export default function PublicBenchmarksPage() {
         </motion.section>
 
         {/* Comparison Table */}
-        <section className="bg-surface border border-border rounded-lg overflow-hidden">
+        <section className="bg-[#111114]/80 backdrop-blur-md border border-border rounded-lg overflow-hidden">
           <header className="px-5 py-4 border-b border-border flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="font-headline text-headline-md text-on-surface">

@@ -53,7 +53,7 @@ export function PricingSection() {
   const prefersReduced = useReducedMotion();
 
   return (
-    <section id="pricing" className="py-20 bg-surface/40 border-b border-border">
+    <section id="pricing" className="py-20 bg-transparent border-b border-border/80">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col gap-10">
         <div className="text-center max-w-2xl mx-auto space-y-2">
           <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-surface-elevated border border-border font-mono text-mono-sm text-warning">
@@ -77,8 +77,8 @@ export function PricingSection() {
               transition={{ duration: 0.35, delay: idx * 0.08 }}
               className={`rounded-lg p-6 flex flex-col justify-between gap-6 border ${
                 plan.popular
-                  ? "bg-surface-elevated border-primary shadow-[0_0_32px_rgba(59,130,246,0.16)]"
-                  : "bg-canvas border-border"
+                  ? "bg-surface-elevated/85 backdrop-blur-md border-primary shadow-[0_0_32px_rgba(59,130,246,0.16)]"
+                  : "bg-[#111114]/80 backdrop-blur-md border-border"
               }`}
             >
               <div className="space-y-4">
