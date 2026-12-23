@@ -1,0 +1,11 @@
+threshold,baseline,hit_rate_pct,true_positive_rate_pct,false_positive_rate_pct,paraphrase_true_positive_rate_pct,confirmed_wrong_hits,verified_correct_hits,cross_pair_hits,cost_savings_pct,p50_latency_ms,p95_latency_ms
+0.7,Naive Cosine Cache,91.33,82.07,100.0,66.67,155,119,2,91.09,0.404,265.685
+0.7,TokenShield,39.67,82.07,0.0,66.67,0,119,0,43.99,225.19,325.588
+0.75,Naive Cosine Cache,86.33,71.72,100.0,47.44,155,104,2,85.98,0.407,330.362
+0.75,TokenShield,34.67,71.72,0.0,47.44,0,104,0,38.88,242.991,391.187
+0.8,Naive Cosine Cache,83.33,66.9,98.71,38.46,153,97,2,82.98,0.386,296.178
+0.8,TokenShield,32.33,66.9,0.0,38.46,0,97,0,36.46,272.361,371.673
+0.85,Naive Cosine Cache,76.0,64.14,87.1,33.33,135,93,2,76.42,0.403,306.566
+0.85,TokenShield,31.0,64.14,0.0,33.33,0,93,0,35.12,283.316,352.131
+0.88,Naive Cosine Cache,62.33,46.21,77.42,0.0,120,67,2,62.96,0.871,321.473
+0.88,TokenShield,22.33,46.21,0.0,0.0,0,67,0,25.7,296.574,352.057

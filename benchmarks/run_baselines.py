@@ -16,6 +16,8 @@ Outputs written to `--output-dir` (default `benchmarks/results/`):
 - `latency_comparison.png`
 - `hit_rate_vs_fpr.png`
 - `cost_savings.png`
+- `answer_verification.png`
+- `threshold_sweep.csv` / `threshold_sweep.png` (when `--sweep-thresholds` is set)
 """
 
 from __future__ import annotations
@@ -56,6 +58,7 @@ DEFAULT_CONCURRENCY = 25
 class _BackendComponents:
     intent_verifier_cls: type[Any]
     vector_index_cls: type[Any]
+    pii_redactor_cls: type[Any]
     estimate_cost_usd: Any
     chat_choice_cls: type[Any]
     chat_completion_request_cls: type[Any]
@@ -87,10 +90,12 @@ def _get_backend() -> _BackendComponents:
         TokenShieldMeta,
         UsageInfo,
     )
+    from app.security.pii_redactor import PIIRedactor
 
     _BACKEND_CACHE = _BackendComponents(
         intent_verifier_cls=IntentVerifier,
         vector_index_cls=SemanticVectorIndex,
+        pii_redactor_cls=PIIRedactor,
         estimate_cost_usd=estimate_cost_usd,
         chat_choice_cls=ChatChoice,
         chat_completion_request_cls=ChatCompletionRequest,
@@ -132,7 +137,11 @@ class BenchmarkConfig:
     seed: int
     limit: int | None
     concurrency: int
+    pii_redaction: bool = True
+    encoder: str = "offline"
+    sweep_thresholds: tuple[float, ...] | None = None
     embedding_mode: str = "blake2b_ngram_offline (use_sentence_transformer=False)"
+    report_label: str | None = None
 
 
 def _sha256_file(path: Path) -> str:
@@ -323,6 +332,20 @@ async def _fetch_prompts_concurrently(
     return await asyncio.gather(*tasks)
 
 
+def _extract_answer_text(raw: dict[str, Any]) -> str:
+    choices = raw.get("choices", [])
+    if not choices:
+        return ""
+    message = choices[0].get("message", {})
+    return str(message.get("content", ""))
+
+
+def _extract_response_answer_text(response: Any) -> str:
+    if response is None or not getattr(response, "choices", None):
+        return ""
+    return str(response.choices[0].message.content)
+
+
 def _build_baseline_metrics(
     baseline_key: str,
     baseline_name: str,
@@ -333,6 +356,9 @@ def _build_baseline_metrics(
     query_costs_usd: list[float],
     seed_cost_usd: float,
     no_cache_query_cost_usd: float,
+    hit_sources: list[str | None] | None = None,
+    cached_answers: list[str | None] | None = None,
+    reference_answers: list[str] | None = None,
 ) -> dict[str, Any]:
     total_queries = len(records)
     hits = sum(1 for h in query_hits if h)
@@ -341,6 +367,21 @@ def _build_baseline_metrics(
     true_positives = 0
     false_positives = 0
     false_positive_savings_usd = 0.0
+
+    verified_correct_hits = 0
+    confirmed_wrong_hits = 0
+    cross_pair_hits = 0
+    unknown_source_hits = 0
+    exact_repeat_hits = 0
+    exact_repeat_answer_matches = 0
+    is_no_cache = baseline_key == "no_cache"
+
+    if hit_sources is None:
+        hit_sources = [None] * total_queries
+    if cached_answers is None:
+        cached_answers = [None] * total_queries
+    if reference_answers is None:
+        reference_answers = [""] * total_queries
 
     cat_stats: dict[str, dict[str, Any]] = defaultdict(
         lambda: {
@@ -352,14 +393,27 @@ def _build_baseline_metrics(
             "false_positives": 0,
             "false_negatives": 0,
             "true_negatives": 0,
+            "verified_correct_hits": 0,
+            "confirmed_wrong_hits": 0,
+            "cross_pair_hits": 0,
+            "unknown_source_hits": 0,
+            "exact_repeat_hits": 0,
+            "exact_repeat_answer_matches": 0,
             "cost_usd": 0.0,
             "saved_usd": 0.0,
             "latencies_ms": [],
         }
     )
 
-    for rec, hit, latency_ms, cost_usd in zip(
-        records, query_hits, query_latencies_ms, query_costs_usd, strict=True
+    for rec, hit, latency_ms, cost_usd, source, cached_ans, ref_ans in zip(
+        records,
+        query_hits,
+        query_latencies_ms,
+        query_costs_usd,
+        hit_sources,
+        cached_answers,
+        reference_answers,
+        strict=True,
     ):
         cat = str(rec["category"])
         expected = bool(rec["expected_intent_match"])
@@ -370,6 +424,27 @@ def _build_baseline_metrics(
         st["latencies_ms"].append(latency_ms)
         if hit:
             st["hits"] += 1
+            if not is_no_cache:
+                if source == "cross_pair":
+                    cross_pair_hits += 1
+                    st["cross_pair_hits"] += 1
+                elif source == "unknown":
+                    unknown_source_hits += 1
+                    st["unknown_source_hits"] += 1
+
+                if expected and source == "own_partner":
+                    verified_correct_hits += 1
+                    st["verified_correct_hits"] += 1
+                elif not expected and cached_ans != ref_ans:
+                    confirmed_wrong_hits += 1
+                    st["confirmed_wrong_hits"] += 1
+
+                if cat == "exact_repeat":
+                    exact_repeat_hits += 1
+                    st["exact_repeat_hits"] += 1
+                    if cached_ans == ref_ans:
+                        exact_repeat_answer_matches += 1
+                        st["exact_repeat_answer_matches"] += 1
         else:
             st["misses"] += 1
             st["cost_usd"] += cost_usd
@@ -416,9 +491,16 @@ def _build_baseline_metrics(
         st = cat_stats[cat]
         cat_lat = np.asarray(st["latencies_ms"], dtype=np.float64)
         total = int(st["total"])
+        cat_expected = bool(st["expected_match"])
+        cat_exact_hits = int(st["exact_repeat_hits"])
+        cat_exact_rate: float | None = (
+            round(st["exact_repeat_answer_matches"] / cat_exact_hits, 6)
+            if (not is_no_cache and cat == "exact_repeat" and cat_exact_hits > 0)
+            else None
+        )
         per_category[cat] = {
             "total": total,
-            "expected_intent_match": bool(st["expected_match"]),
+            "expected_intent_match": cat_expected,
             "hits": int(st["hits"]),
             "misses": int(st["misses"]),
             "hit_rate": round(st["hits"] / total, 6) if total else 0.0,
@@ -426,10 +508,58 @@ def _build_baseline_metrics(
             "false_positives": int(st["false_positives"]),
             "false_negatives": int(st["false_negatives"]),
             "true_negatives": int(st["true_negatives"]),
+            "confirmed_wrong_hits": 0 if is_no_cache else int(st["confirmed_wrong_hits"]),
+            "confirmed_wrong_rate": (
+                None
+                if is_no_cache
+                else (
+                    round(st["confirmed_wrong_hits"] / total, 6)
+                    if (not cat_expected and total)
+                    else 0.0
+                )
+            ),
+            "verified_correct_hits": 0 if is_no_cache else int(st["verified_correct_hits"]),
+            "verified_correct_rate": (
+                None
+                if is_no_cache
+                else (
+                    round(st["verified_correct_hits"] / total, 6)
+                    if (cat_expected and total)
+                    else 0.0
+                )
+            ),
+            "cross_pair_hits": 0 if is_no_cache else int(st["cross_pair_hits"]),
+            "unknown_source_hits": 0 if is_no_cache else int(st["unknown_source_hits"]),
+            "exact_repeat_answer_match_rate": cat_exact_rate,
             "p50_latency_ms": round(float(np.percentile(cat_lat, 50)), 3) if cat_lat.size else 0.0,
             "p95_latency_ms": round(float(np.percentile(cat_lat, 95)), 3) if cat_lat.size else 0.0,
             "query_cost_usd": round(float(st["cost_usd"]), 8),
         }
+
+    confirmed_wrong_rate: float | None = (
+        None
+        if is_no_cache
+        else (round(confirmed_wrong_hits / negative_total, 6) if negative_total else 0.0)
+    )
+    confirmed_wrong_rate_pct: float | None = (
+        round(confirmed_wrong_rate * 100.0, 2) if confirmed_wrong_rate is not None else None
+    )
+    verified_correct_rate: float | None = (
+        None
+        if is_no_cache
+        else (round(verified_correct_hits / positive_total, 6) if positive_total else 0.0)
+    )
+    verified_correct_rate_pct: float | None = (
+        round(verified_correct_rate * 100.0, 2) if verified_correct_rate is not None else None
+    )
+    exact_repeat_match_rate: float | None = (
+        round(exact_repeat_answer_matches / exact_repeat_hits, 6)
+        if (not is_no_cache and exact_repeat_hits > 0)
+        else None
+    )
+    exact_repeat_match_rate_pct: float | None = (
+        round(exact_repeat_match_rate * 100.0, 2) if exact_repeat_match_rate is not None else None
+    )
 
     return {
         "key": baseline_key,
@@ -452,6 +582,17 @@ def _build_baseline_metrics(
         "false_positive_rate_pct": round((false_positives / negative_total) * 100.0, 2)
         if negative_total
         else 0.0,
+        "confirmed_wrong_hits": 0 if is_no_cache else confirmed_wrong_hits,
+        "confirmed_wrong_rate": confirmed_wrong_rate,
+        "confirmed_wrong_rate_pct": confirmed_wrong_rate_pct,
+        "verified_correct_hits": 0 if is_no_cache else verified_correct_hits,
+        "verified_correct_rate": verified_correct_rate,
+        "verified_correct_rate_pct": verified_correct_rate_pct,
+        "cross_pair_hits": 0 if is_no_cache else cross_pair_hits,
+        "unknown_source_hits": 0 if is_no_cache else unknown_source_hits,
+        "exact_repeat_hits": 0 if is_no_cache else exact_repeat_hits,
+        "exact_repeat_answer_match_rate": exact_repeat_match_rate,
+        "exact_repeat_answer_match_rate_pct": exact_repeat_match_rate_pct,
         "wrong_answer_warning": false_positives > 0,
         "false_positive_savings_usd": round(false_positive_savings_usd, 8),
         "p50_latency_ms": round(p50_ms, 3),
@@ -501,7 +642,7 @@ async def _run_no_cache_baseline(
     client: httpx.AsyncClient,
     records: list[dict[str, Any]],
     cfg: BenchmarkConfig,
-) -> tuple[dict[str, Any], list[float], float]:
+) -> tuple[dict[str, Any], list[float], float, list[str]]:
     print("[1/3] Running baseline: No Cache ...")
     seed_raw = await _fetch_prompts_concurrently(
         client,
@@ -523,10 +664,12 @@ async def _run_no_cache_baseline(
     query_hits: list[bool] = [False] * len(records)
     query_latencies_ms: list[float] = []
     query_costs_usd: list[float] = []
+    query_answers: list[str] = []
     for raw, elapsed_ms in query_raw:
         _, cost_usd = _raw_to_completion_response(raw, cfg.model)
         query_latencies_ms.append(elapsed_ms)
         query_costs_usd.append(cost_usd)
+        query_answers.append(_extract_answer_text(raw))
 
     no_cache_query_total = sum(query_costs_usd)
     metrics = _build_baseline_metrics(
@@ -541,7 +684,42 @@ async def _run_no_cache_baseline(
         no_cache_query_cost_usd=no_cache_query_total,
     )
     metrics = _attach_exact_savings(metrics, records, query_hits, query_costs_usd)
-    return metrics, query_costs_usd, seed_cost_usd
+    return metrics, query_costs_usd, seed_cost_usd, query_answers
+
+
+async def _resolve_encoder_mode(requested_encoder: str) -> tuple[str, bool, str]:
+    """Return (encoder_used, use_sentence_transformer, embedding_mode_label)."""
+    if requested_encoder == "sentence-transformer":
+        backend = _get_backend()
+        probe_idx = backend.vector_index_cls(use_sentence_transformer=True)
+        model = probe_idx._get_local_sentence_transformer()
+        if model is not None:
+            return (
+                "sentence-transformer",
+                True,
+                "sentence-transformers/all-MiniLM-L6-v2 (use_sentence_transformer=True)",
+            )
+        print(
+            "WARNING: sentence-transformer model could not be loaded offline; "
+            "falling back to offline BLAKE2b encoder."
+        )
+    return (
+        "offline",
+        False,
+        "blake2b_ngram_offline (use_sentence_transformer=False)",
+    )
+
+
+async def _redact_prompt_pair(
+    redactor: Any,
+    prompt: str,
+    model: str,
+    project_id: str,
+) -> tuple[Any, str]:
+    ctx = _make_context(prompt, model, project_id)
+    redacted_ctx = await redactor.redact(ctx)
+    sanitized_text = redacted_ctx.sanitized_messages[0].content
+    return redacted_ctx, sanitized_text
 
 
 async def _run_semantic_baseline(
@@ -554,21 +732,45 @@ async def _run_semantic_baseline(
     description: str,
     intent_verifier: Any,
     no_cache_query_costs_usd: list[float],
+    no_cache_query_answers: list[str],
+    threshold: float | None = None,
+    use_sentence_transformer: bool = False,
 ) -> dict[str, Any]:
-    print(f"Running baseline: {baseline_name} ...")
+    active_threshold = cfg.threshold if threshold is None else threshold
+    print(f"Running baseline: {baseline_name} (threshold={active_threshold:.2f}) ...")
     backend = _get_backend()
     # Fresh, isolated tenant index per baseline so zero state leaks between runs
-    project_id = f"bench-{baseline_key}-seed{cfg.seed}"
+    project_id = f"bench-{baseline_key}-t{active_threshold:.2f}-seed{cfg.seed}"
     index = backend.vector_index_cls(
         intent_verifier=intent_verifier,
-        similarity_threshold=cfg.threshold,
-        use_sentence_transformer=False,
+        similarity_threshold=active_threshold,
+        use_sentence_transformer=use_sentence_transformer,
     )
+
+    if cfg.pii_redaction:
+        redactor = backend.pii_redactor_cls()
+        seed_pairs = [
+            await _redact_prompt_pair(redactor, str(r["prompt"]), cfg.model, project_id)
+            for r in records
+        ]
+        query_pairs = [
+            await _redact_prompt_pair(redactor, str(r["pair_prompt"]), cfg.model, project_id)
+            for r in records
+        ]
+    else:
+        seed_pairs = [
+            (_make_context(str(r["prompt"]), cfg.model, project_id), str(r["prompt"]))
+            for r in records
+        ]
+        query_pairs = [
+            (_make_context(str(r["pair_prompt"]), cfg.model, project_id), str(r["pair_prompt"]))
+            for r in records
+        ]
 
     # Fetch upstream responses for all first prompts via mock LLM (bounded concurrency)
     seed_raw = await _fetch_prompts_concurrently(
         client,
-        [str(r["prompt"]) for r in records],
+        [text for _, text in seed_pairs],
         cfg.model,
         cfg.mock_latency_ms,
         cfg.concurrency,
@@ -578,32 +780,50 @@ async def _run_semantic_baseline(
     query_hits: list[bool] = []
     query_latencies_ms: list[float] = []
     query_costs_usd: list[float] = []
+    hit_sources: list[str | None] = []
+    cached_answers: list[str | None] = []
     miss_indices: list[int] = []
     miss_prompts: list[str] = []
+    answer_provenance: dict[str, list[int]] = defaultdict(list)
 
     # Strictly preserve per-pair ordering: store prompt 1, then look up prompt 2
-    for idx, (rec, (raw_seed, _)) in enumerate(zip(records, seed_raw, strict=True)):
+    for idx, ((ctx_store, _), (ctx_query, query_text), (raw_seed, _)) in enumerate(
+        zip(seed_pairs, query_pairs, seed_raw, strict=True)
+    ):
         seed_resp, s_cost = _raw_to_completion_response(raw_seed, cfg.model)
         seed_cost_usd += s_cost
 
-        ctx_store = _make_context(str(rec["prompt"]), cfg.model, project_id)
+        stored_text = _extract_response_answer_text(seed_resp)
+        answer_provenance[stored_text].append(idx)
+
         await index.store(ctx_store, seed_resp)
 
-        ctx_query = _make_context(str(rec["pair_prompt"]), cfg.model, project_id)
         t0 = time.perf_counter()
         result_ctx = await index.lookup(ctx_query)
         lookup_ms = (time.perf_counter() - t0) * 1000.0
 
         if result_ctx.cache_hit and result_ctx.cached_response is not None:
+            cached_text = _extract_response_answer_text(result_ctx.cached_response)
+            source_indices = answer_provenance.get(cached_text)
+            if not source_indices:
+                source_label = "unknown"
+            elif idx in source_indices:
+                source_label = "own_partner"
+            else:
+                source_label = "cross_pair"
             query_hits.append(True)
             query_latencies_ms.append(lookup_ms)
             query_costs_usd.append(0.0)
+            hit_sources.append(source_label)
+            cached_answers.append(cached_text)
         else:
             query_hits.append(False)
             query_latencies_ms.append(lookup_ms)
             query_costs_usd.append(0.0)
+            hit_sources.append(None)
+            cached_answers.append(None)
             miss_indices.append(idx)
-            miss_prompts.append(str(rec["pair_prompt"]))
+            miss_prompts.append(query_text)
 
     # Dispatch all cache misses to the live mock LLM server with X-Mock-Latency-Ms
     if miss_prompts:
@@ -629,7 +849,22 @@ async def _run_semantic_baseline(
         query_costs_usd=query_costs_usd,
         seed_cost_usd=seed_cost_usd,
         no_cache_query_cost_usd=sum(no_cache_query_costs_usd),
+        hit_sources=hit_sources,
+        cached_answers=cached_answers,
+        reference_answers=no_cache_query_answers,
     )
+    if metrics["confirmed_wrong_hits"] > metrics["false_positives"]:
+        print(
+            f"WARNING [{baseline_name}]: confirmed_wrong_hits ({metrics['confirmed_wrong_hits']}) "
+            f"> label-based false_positives ({metrics['false_positives']})."
+        )
+    exact_rate = metrics["exact_repeat_answer_match_rate"]
+    if metrics["exact_repeat_hits"] > 0 and exact_rate is not None and exact_rate < 1.0:
+        print(
+            f"WARNING [{baseline_name}]: exact_repeat_answer_match_rate is "
+            f"{metrics['exact_repeat_answer_match_rate_pct']:.2f}% (< 100%); "
+            "answer provenance check may be broken."
+        )
     return _attach_exact_savings(metrics, records, query_hits, no_cache_query_costs_usd)
 
 
@@ -656,6 +891,13 @@ def write_csv(path: Path, baselines: list[dict[str, Any]]) -> None:
         "seed_cost_usd",
         "total_cost_with_seed_usd",
         "cost_savings_with_seed_pct",
+        "confirmed_wrong_hits",
+        "confirmed_wrong_rate",
+        "verified_correct_hits",
+        "verified_correct_rate",
+        "cross_pair_hits",
+        "unknown_source_hits",
+        "exact_repeat_answer_match_rate",
     ]
     with path.open("w", encoding="utf-8", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=fieldnames)
@@ -684,6 +926,21 @@ def write_csv(path: Path, baselines: list[dict[str, Any]]) -> None:
                     "seed_cost_usd": b["seed_cost_usd"],
                     "total_cost_with_seed_usd": b["total_cost_with_seed_usd"],
                     "cost_savings_with_seed_pct": b["cost_savings_with_seed_pct"],
+                    "confirmed_wrong_hits": b["confirmed_wrong_hits"],
+                    "confirmed_wrong_rate": (
+                        "n/a" if b["confirmed_wrong_rate"] is None else b["confirmed_wrong_rate"]
+                    ),
+                    "verified_correct_hits": b["verified_correct_hits"],
+                    "verified_correct_rate": (
+                        "n/a" if b["verified_correct_rate"] is None else b["verified_correct_rate"]
+                    ),
+                    "cross_pair_hits": b["cross_pair_hits"],
+                    "unknown_source_hits": b["unknown_source_hits"],
+                    "exact_repeat_answer_match_rate": (
+                        "n/a"
+                        if b["exact_repeat_answer_match_rate"] is None
+                        else b["exact_repeat_answer_match_rate"]
+                    ),
                 }
             )
 
@@ -717,8 +974,78 @@ def _format_summary_lines(baselines: list[dict[str, Any]]) -> list[str]:
 def write_markdown(path: Path, payload: dict[str, Any]) -> None:
     cfg = payload["config"]
     baselines = payload["baselines"]
+    score_diagnostic = payload["paraphrase_score_diagnostic"]
+    sweep_rows = payload.get("threshold_sweep", [])
+    if sweep_rows:
+        low_threshold = min(float(row["threshold"]) for row in sweep_rows)
+        high_threshold = max(float(row["threshold"]) for row in sweep_rows)
+        sweep_summary_parts = []
+        for baseline_name in ("Naive Cosine Cache", "TokenShield"):
+            baseline_rows = {
+                float(row["threshold"]): row
+                for row in sweep_rows
+                if row["baseline"] == baseline_name
+            }
+            if baseline_rows:
+                low_tpr = baseline_rows[low_threshold]["paraphrase_true_positive_rate_pct"]
+                high_tpr = baseline_rows[high_threshold]["paraphrase_true_positive_rate_pct"]
+                if low_tpr is not None and high_tpr is not None:
+                    sweep_summary_parts.append(
+                        f"{baseline_name} paraphrase TPR changes from {high_tpr:.2f}% "
+                        f"at {high_threshold:.2f} to {low_tpr:.2f}% at {low_threshold:.2f}"
+                    )
+        tokenshield_fprs = [
+            float(row["false_positive_rate_pct"])
+            for row in sweep_rows
+            if row["baseline"] == "TokenShield"
+        ]
+        if tokenshield_fprs and len(set(tokenshield_fprs)) == 1:
+            fpr_summary = f"TokenShield FPR stayed at {tokenshield_fprs[0]:.2f}% across thresholds"
+        elif tokenshield_fprs:
+            fpr_summary = (
+                f"TokenShield FPR varied from {min(tokenshield_fprs):.2f}% to "
+                f"{max(tokenshield_fprs):.2f}% across thresholds"
+            )
+        else:
+            fpr_summary = "TokenShield FPR was unavailable"
+        sweep_summary_parts.append(fpr_summary)
+        sweep_note = (
+            f"The threshold sweep shows {'; '.join(sweep_summary_parts)}."
+            if sweep_summary_parts
+            else "The threshold sweep did not include paraphrase pairs."
+        )
+    else:
+        sweep_note = "No threshold sweep was run, so recall changes by threshold are unavailable."
+    paraphrase_misses = [
+        baseline
+        for baseline in baselines
+        if baseline["key"] != "no_cache"
+        and baseline["per_category"].get("paraphrase", {}).get("misses", 0) > 0
+    ]
+    if paraphrase_misses:
+        if cfg["encoder_used"] == "offline":
+            miss_cause = (
+                "The offline BLAKE2b word/character n-gram encoder gives lexically different "
+                "paraphrases lower similarity despite their shared intent"
+            )
+        else:
+            miss_cause = (
+                "Some semantically equivalent paraphrases still receive cosine scores below "
+                "the selected cutoff"
+            )
+        recall_explanation = (
+            f"{miss_cause}, so they miss at the selected threshold; "
+            f"{sweep_note[0].lower() + sweep_note[1:]}"
+        )
+    else:
+        recall_explanation = (
+            f"No paraphrase misses occurred at the selected threshold; "
+            f"{sweep_note[0].lower() + sweep_note[1:]}"
+        )
+    manual_set = Path(cfg["dataset_path"]).name == "dataset_manual.jsonl"
+
     lines: list[str] = [
-        "# TokenShield 3-Baseline Benchmark Results",
+        f"# {cfg.get('report_label') or 'TokenShield 3-Baseline Benchmark Results'}",
         "",
         "## Reproducibility Config",
         "",
@@ -730,9 +1057,21 @@ def write_markdown(path: Path, payload: dict[str, Any]) -> None:
         f"- **Seed:** `{cfg['seed']}` (limit: `{cfg['limit']}`)",
         f"- **Model:** `{cfg['model']}`",
         f"- **Similarity threshold:** `{cfg['threshold']}`",
+        f"- **Encoder requested / used:** `{cfg['encoder_requested']}` / `{cfg['encoder_used']}`",
         f"- **Embedding mode:** `{cfg['embedding_mode']}`",
+        f"- **PII redaction (semantic baselines):** `{'on' if cfg['pii_redaction'] else 'off'}`",
         f"- **Mock LLM URL / Latency:** `{cfg['mock_llm_url']}` / `{cfg['mock_latency_ms']} ms`",
         f"- **Concurrency (upstream HTTP):** `{cfg['concurrency']}`",
+        *(
+            [
+                "",
+                "## Manual Set",
+                "",
+                "This is a hand-written, small validation set of 60 pairs; its rates are indicative only.",
+            ]
+            if manual_set
+            else []
+        ),
         "",
         "## Summary Comparison (Query Phase)",
         "",
@@ -744,28 +1083,120 @@ def write_markdown(path: Path, payload: dict[str, Any]) -> None:
             "Naive Cosine's high savings come primarily from unsafe false positives."
         ),
         "",
-        (
-            "> **Note on encoder recall:** Both semantic baselines use the default offline BLAKE2b "
-            "word/trigram encoder (`use_sentence_transformer=False`). Exact repeats clear `0.88` cosine "
-            "similarity, whereas heavily paraphrased prompts and unredacted PII pairs fall below `0.88` "
-            "without a dense transformer encoder and Stage-1 PII redaction."
-        ),
-        "",
-        "## Per-Category Breakdown",
+        "## Recall Note",
         "",
         (
-            "| Baseline | Category | Expected Match | Hits / Total | TP | FP | FN | TN "
-            "| p50 (ms) | p95 (ms) | Saved (USD) |"
+            f"Config: encoder=`{cfg['encoder_used']}`, threshold=`{cfg['threshold']}`, "
+            f"PII redaction=`{'on' if cfg['pii_redaction'] else 'off'}`."
         ),
-        "| :--- | :--- | :---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+        "",
     ]
+
+    for b in baselines:
+        if b["key"] == "no_cache":
+            continue
+        para = b["per_category"].get("paraphrase")
+        pii = b["per_category"].get("pii_guard")
+        para_str = (
+            f"{para['true_positives']}/{para['total']} "
+            f"({(para['true_positives'] / para['total']) * 100:.2f}%)"
+            if para and para["total"] > 0
+            else "n/a"
+        )
+        pii_str = (
+            f"{pii['true_positives']}/{pii['total']} "
+            f"({(pii['true_positives'] / pii['total']) * 100:.2f}%)"
+            if pii and pii["total"] > 0
+            else "n/a"
+        )
+        lines.append(
+            f"- **{b['name']}:** `paraphrase` TPR = {para_str}; `pii_guard` TPR = {pii_str}."
+        )
+
+    lines.extend(
+        [
+            "",
+            (
+                recall_explanation
+            ),
+            "",
+            "## Paraphrase Score Diagnostic",
+            "",
+            (
+                f"Using the selected `{cfg['encoder_used']}` encoder, cosine similarity for "
+                f"{score_diagnostic['pair_count']} paraphrase prompt/pair_prompt pairs ranged from "
+                f"{score_diagnostic['min_cosine_similarity']} (min), "
+                f"{score_diagnostic['median_cosine_similarity']} (median), to "
+                f"{score_diagnostic['max_cosine_similarity']} (max)."
+            ),
+            "",
+            "## Answer Verification (Provenance-Based Evidence)",
+            "",
+            (
+                "| Baseline | Verified Correct Hits | Verified Correct Rate | Confirmed Wrong Hits "
+                "| Confirmed Wrong Rate | Label FP | Cross-Pair Hits | Unknown Source Hits "
+                "| Exact-Repeat Answer Match |"
+            ),
+            "| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+        ]
+    )
+    for b in baselines:
+        if b["key"] == "no_cache" or b["verified_correct_rate_pct"] is None:
+            vc_rate_label = "n/a"
+        else:
+            vc_rate_label = f"{b['verified_correct_rate_pct']:.2f}%"
+        if b["key"] == "no_cache" or b["confirmed_wrong_rate_pct"] is None:
+            cw_rate_label = "n/a"
+        else:
+            cw_rate_label = f"{b['confirmed_wrong_rate_pct']:.2f}%"
+        if b["key"] == "no_cache" or b["exact_repeat_answer_match_rate_pct"] is None:
+            exact_label = "n/a"
+        else:
+            exact_label = f"{b['exact_repeat_answer_match_rate_pct']:.2f}%"
+        lines.append(
+            f"| {b['name']} | {b['verified_correct_hits']} | {vc_rate_label} "
+            f"| {b['confirmed_wrong_hits']} | {cw_rate_label} "
+            f"| {b['false_positives']} | {b['cross_pair_hits']} | {b['unknown_source_hits']} "
+            f"| {exact_label} |"
+        )
+
+    lines.extend(
+        [
+            "",
+            (
+                "Label-based FPR counts any cache hit on a pair labeled "
+                "`expected_intent_match=false`. Answer-verified metrics inspect the actual "
+                "`choices[0].message.content` returned by the cache: `verified_correct_hits` "
+                "require a label-true pair whose cached answer came from its own partner prompt "
+                "(`own_partner`), while `confirmed_wrong_hits` require a label-false pair whose "
+                "cached answer differs from the fresh No Cache reference answer for `pair_prompt` "
+                "(proving the user received an answer written for a different prompt). "
+                "`cross_pair_hits` are reported separately and indicate the shared cache served "
+                "a stored answer belonging to a different pair's prompt rather than the query's "
+                "own partner."
+            ),
+            "",
+            "## Per-Category Breakdown",
+            "",
+            (
+                "| Baseline | Category | Expected Match | Hits / Total | TP | FP | FN | TN "
+                "| Verified Correct | Confirmed Wrong | Cross-Pair | p50 (ms) | p95 (ms) | Saved (USD) |"
+            ),
+            (
+                "| :--- | :--- | :---: | ---: | ---: | ---: | ---: | ---: "
+                "| ---: | ---: | ---: | ---: | ---: | ---: |"
+            ),
+        ]
+    )
     for b in baselines:
         for cat, st in b["per_category"].items():
             expected_label = "Yes" if st["expected_intent_match"] else "No"
             lines.append(
                 f"| {b['name']} | `{cat}` | {expected_label} | {st['hits']}/{st['total']} "
                 f"| {st['true_positives']} | {st['false_positives']} | {st['false_negatives']} "
-                f"| {st['true_negatives']} | {st['p50_latency_ms']:.2f} | {st['p95_latency_ms']:.2f} "
+                f"| {st['true_negatives']} | {st['verified_correct_hits']} "
+                f"| {st['confirmed_wrong_hits']} | {st['cross_pair_hits']} "
+                f"| {st['p50_latency_ms']:.2f} | {st['p95_latency_ms']:.2f} "
                 f"| ${st['saved_usd']:.6f} |"
             )
 
@@ -780,6 +1211,25 @@ def write_markdown(path: Path, payload: dict[str, Any]) -> None:
             "- `latency_comparison.png` — p50 / p95 query latency by baseline",
             "- `hit_rate_vs_fpr.png` — cache hit rate vs. false-positive rate (with 2% NFR-02 limit)",
             "- `cost_savings.png` — valid vs. false-positive cost savings (USD and %) by baseline",
+            "- `answer_verification.png` — verified correct vs. confirmed wrong vs. cross-pair hits",
+            *(
+                [
+                    (
+                        "- `threshold_sweep.csv` — hit rate, TPR and FPR per threshold for "
+                        "Naive Cosine and TokenShield"
+                    ),
+                    "- `threshold_sweep.png` — hit rate and false-positive rate versus threshold",
+                ]
+                if sweep_rows
+                else []
+            ),
+            "",
+            "## Limitations",
+            "",
+            f"- Encoder used: `{cfg['encoder_used']}`; the offline encoder measures word overlap, not meaning.",
+            "- Labels come from the dataset generator or hand-writing, not judgment by a real LLM.",
+            f"- Latency uses the fixed mock delay of {cfg['mock_latency_ms']} ms, not real provider speed.",
+            "- The benchmark calls the Tier-2 cache and verifier directly, not the full gateway pipeline.",
             "",
         ]
     )
@@ -893,21 +1343,159 @@ def generate_charts(output_dir: Path, baselines: list[dict[str, Any]]) -> None:
     fig.savefig(output_dir / "cost_savings.png", dpi=150, facecolor=fig.get_facecolor())
     plt.close(fig)
 
+    # 4. Answer Verification (skip No Cache n/a baseline in provenance chart)
+    ver_baselines = [b for b in baselines if b["key"] != "no_cache"]
+    ver_names = [b["name"] for b in ver_baselines]
+    vx = np.arange(len(ver_names))
+    fig, ax = plt.subplots(figsize=(8.6, 4.9), facecolor="#020617")
+    _style_axis(ax)
+    bar_w = 0.25
+    verified_vals = [b["verified_correct_hits"] for b in ver_baselines]
+    wrong_vals = [b["confirmed_wrong_hits"] for b in ver_baselines]
+    cross_vals = [b["cross_pair_hits"] for b in ver_baselines]
+    bv1 = ax.bar(vx - bar_w, verified_vals, bar_w, label="Verified Correct Hits", color="#22c55e")
+    bv2 = ax.bar(vx, wrong_vals, bar_w, label="Confirmed Wrong Hits", color="#ef4444")
+    bv3 = ax.bar(vx + bar_w, cross_vals, bar_w, label="Cross-Pair Hits", color="#f59e0b")
+    ax.bar_label(bv1, fmt="%d", color="#e2e8f0", fontsize=8, padding=3)
+    ax.bar_label(bv2, fmt="%d", color="#e2e8f0", fontsize=8, padding=3)
+    ax.bar_label(bv3, fmt="%d", color="#e2e8f0", fontsize=8, padding=3)
+    max_count = max(verified_vals + wrong_vals + cross_vals + [1])
+    ax.set_ylim(0, max_count * 1.18)
+    ax.set_title(
+        "Answer Verification by Baseline (Provenance-Checked Hits)",
+        color="#f8fafc",
+        fontsize=13,
+        pad=12,
+    )
+    ax.set_ylabel("Hit Count", color="#cbd5e1", fontsize=10)
+    ax.set_xticks(vx)
+    ax.set_xticklabels(ver_names, color="#f1f5f9", fontsize=10)
+    ax.legend(facecolor="#1e293b", edgecolor="#475569", labelcolor="#f1f5f9", fontsize=9)
+    fig.tight_layout()
+    fig.savefig(output_dir / "answer_verification.png", dpi=150, facecolor=fig.get_facecolor())
+    plt.close(fig)
+
+
+def write_threshold_sweep_csv(path: Path, sweep_rows: list[dict[str, Any]]) -> None:
+    fieldnames = [
+        "threshold",
+        "baseline",
+        "hit_rate_pct",
+        "true_positive_rate_pct",
+        "false_positive_rate_pct",
+        "paraphrase_true_positive_rate_pct",
+        "confirmed_wrong_hits",
+        "verified_correct_hits",
+        "cross_pair_hits",
+        "cost_savings_pct",
+        "p50_latency_ms",
+        "p95_latency_ms",
+    ]
+    with path.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=fieldnames)
+        writer.writeheader()
+        for row in sweep_rows:
+            writer.writerow(row)
+
+
+def generate_threshold_sweep_chart(output_dir: Path, sweep_rows: list[dict[str, Any]]) -> None:
+    thresholds = sorted({float(r["threshold"]) for r in sweep_rows})
+    naive_rows = {
+        float(r["threshold"]): r for r in sweep_rows if r["baseline"] == "Naive Cosine Cache"
+    }
+    ts_rows = {float(r["threshold"]): r for r in sweep_rows if r["baseline"] == "TokenShield"}
+
+    fig, ax = plt.subplots(figsize=(8.8, 5.0), facecolor="#020617")
+    _style_axis(ax)
+    ax.plot(
+        thresholds,
+        [naive_rows[t]["hit_rate_pct"] for t in thresholds],
+        marker="o",
+        color="#38bdf8",
+        linewidth=2.0,
+        label="Naive Cosine — Hit Rate (%)",
+    )
+    ax.plot(
+        thresholds,
+        [naive_rows[t]["true_positive_rate_pct"] for t in thresholds],
+        marker="o",
+        linestyle="-.",
+        color="#f59e0b",
+        linewidth=2.0,
+        label="Naive Cosine — True-Positive Rate (%)",
+    )
+    ax.plot(
+        thresholds,
+        [naive_rows[t]["false_positive_rate_pct"] for t in thresholds],
+        marker="o",
+        linestyle="--",
+        color="#ef4444",
+        linewidth=2.0,
+        label="Naive Cosine — FPR (%)",
+    )
+    ax.plot(
+        thresholds,
+        [ts_rows[t]["hit_rate_pct"] for t in thresholds],
+        marker="s",
+        color="#22c55e",
+        linewidth=2.0,
+        label="TokenShield — Hit Rate (%)",
+    )
+    ax.plot(
+        thresholds,
+        [ts_rows[t]["true_positive_rate_pct"] for t in thresholds],
+        marker="s",
+        linestyle="-.",
+        color="#06b6d4",
+        linewidth=2.0,
+        label="TokenShield — True-Positive Rate (%)",
+    )
+    ax.plot(
+        thresholds,
+        [ts_rows[t]["false_positive_rate_pct"] for t in thresholds],
+        marker="s",
+        linestyle="--",
+        color="#a855f7",
+        linewidth=2.0,
+        label="TokenShield — FPR (%)",
+    )
+    ax.axhline(2.0, color="#facc15", linestyle=":", linewidth=1.3, label="NFR-02 Ceiling (2.0% FPR)")
+    ax.set_xticks(thresholds)
+    ax.set_xticklabels([f"{t:.2f}" for t in thresholds], color="#f1f5f9", fontsize=10)
+    ax.set_ylim(-2, 105)
+    ax.set_xlabel("Cosine Similarity Threshold", color="#cbd5e1", fontsize=10)
+    ax.set_ylabel("Percentage (%)", color="#cbd5e1", fontsize=10)
+    ax.set_title(
+        "Threshold Sweep: Hit Rate, True-Positive Rate & False-Positive Rate",
+        color="#f8fafc",
+        fontsize=13,
+        pad=12,
+    )
+    ax.legend(facecolor="#1e293b", edgecolor="#475569", labelcolor="#f1f5f9", fontsize=8.5)
+    fig.tight_layout()
+    fig.savefig(output_dir / "threshold_sweep.png", dpi=150, facecolor=fig.get_facecolor())
+    plt.close(fig)
+
 
 async def run_all_baselines(cfg: BenchmarkConfig) -> dict[str, Any]:
     records = load_dataset(cfg.dataset_path, cfg.seed, cfg.limit)
     positive_pairs = sum(1 for r in records if r["expected_intent_match"])
     negative_pairs = len(records) - positive_pairs
+    encoder_used, use_st, embedding_mode = await _resolve_encoder_mode(cfg.encoder)
 
     started_proc = await ensure_mock_llm_running(cfg.mock_llm_url)
+    sweep_rows: list[dict[str, Any]] = []
     try:
         async with httpx.AsyncClient(
             base_url=cfg.mock_llm_url.rstrip("/"),
             timeout=httpx.Timeout(60.0, connect=5.0),
         ) as client:
-            no_cache_metrics, no_cache_query_costs, _ = await _run_no_cache_baseline(
-                client, records, cfg
-            )
+            (
+                no_cache_metrics,
+                no_cache_query_costs,
+                _,
+                no_cache_query_answers,
+            ) = await _run_no_cache_baseline(client, records, cfg)
 
             naive_metrics = await _run_semantic_baseline(
                 client,
@@ -917,10 +1505,14 @@ async def run_all_baselines(cfg: BenchmarkConfig) -> dict[str, Any]:
                 baseline_name="Naive Cosine Cache",
                 description=(
                     f"SemanticVectorIndex (cosine threshold={cfg.threshold}, "
-                    "offline BLAKE2b encoder) with NO intent verification."
+                    f"encoder={encoder_used}, pii_redaction={cfg.pii_redaction}) "
+                    "with NO intent verification."
                 ),
                 intent_verifier=_BypassIntentVerifier(),
                 no_cache_query_costs_usd=no_cache_query_costs,
+                no_cache_query_answers=no_cache_query_answers,
+                threshold=cfg.threshold,
+                use_sentence_transformer=use_st,
             )
 
             tokenshield_metrics = await _run_semantic_baseline(
@@ -931,11 +1523,67 @@ async def run_all_baselines(cfg: BenchmarkConfig) -> dict[str, Any]:
                 baseline_name="TokenShield",
                 description=(
                     f"SemanticVectorIndex (cosine threshold={cfg.threshold}, "
-                    "offline BLAKE2b encoder) gated by real IntentVerifier.verify()."
+                    f"encoder={encoder_used}, pii_redaction={cfg.pii_redaction}) "
+                    "gated by real IntentVerifier.verify()."
                 ),
                 intent_verifier=_get_backend().intent_verifier_cls(),
                 no_cache_query_costs_usd=no_cache_query_costs,
+                no_cache_query_answers=no_cache_query_answers,
+                threshold=cfg.threshold,
+                use_sentence_transformer=use_st,
             )
+
+            if cfg.sweep_thresholds:
+                print(f"\nRunning threshold sweep: {list(cfg.sweep_thresholds)} ...")
+                for thr in cfg.sweep_thresholds:
+                    if abs(thr - cfg.threshold) < 1e-9:
+                        t_naive, t_ts = naive_metrics, tokenshield_metrics
+                    else:
+                        t_naive = await _run_semantic_baseline(
+                            client,
+                            records,
+                            cfg,
+                            baseline_key="naive_cosine",
+                            baseline_name="Naive Cosine Cache",
+                            description=f"Sweep threshold={thr:.2f}",
+                            intent_verifier=_BypassIntentVerifier(),
+                            no_cache_query_costs_usd=no_cache_query_costs,
+                            no_cache_query_answers=no_cache_query_answers,
+                            threshold=thr,
+                            use_sentence_transformer=use_st,
+                        )
+                        t_ts = await _run_semantic_baseline(
+                            client,
+                            records,
+                            cfg,
+                            baseline_key="tokenshield",
+                            baseline_name="TokenShield",
+                            description=f"Sweep threshold={thr:.2f}",
+                            intent_verifier=_get_backend().intent_verifier_cls(),
+                            no_cache_query_costs_usd=no_cache_query_costs,
+                            no_cache_query_answers=no_cache_query_answers,
+                            threshold=thr,
+                            use_sentence_transformer=use_st,
+                        )
+                    for bm in (t_naive, t_ts):
+                        sweep_rows.append(
+                            {
+                                "threshold": round(float(thr), 4),
+                                "baseline": bm["name"],
+                                "hit_rate_pct": bm["hit_rate_pct"],
+                                "true_positive_rate_pct": bm["true_positive_rate_pct"],
+                                "false_positive_rate_pct": bm["false_positive_rate_pct"],
+                                "paraphrase_true_positive_rate_pct": (
+                                    _category_true_positive_rate_pct(bm, "paraphrase")
+                                ),
+                                "confirmed_wrong_hits": bm["confirmed_wrong_hits"],
+                                "verified_correct_hits": bm["verified_correct_hits"],
+                                "cross_pair_hits": bm["cross_pair_hits"],
+                                "cost_savings_pct": bm["cost_savings_pct"],
+                                "p50_latency_ms": bm["p50_latency_ms"],
+                                "p95_latency_ms": bm["p95_latency_ms"],
+                            }
+                        )
     finally:
         if started_proc is not None and started_proc.returncode is None:
             started_proc.terminate()
@@ -960,16 +1608,27 @@ async def run_all_baselines(cfg: BenchmarkConfig) -> dict[str, Any]:
             "mock_latency_ms": cfg.mock_latency_ms,
             "mock_llm_url": cfg.mock_llm_url,
             "concurrency": cfg.concurrency,
-            "embedding_mode": cfg.embedding_mode,
+            "pii_redaction": cfg.pii_redaction,
+            "encoder_requested": cfg.encoder,
+            "encoder_used": encoder_used,
+            "embedding_mode": embedding_mode,
+            "report_label": cfg.report_label,
+            "sweep_thresholds": list(cfg.sweep_thresholds) if cfg.sweep_thresholds else None,
         },
+        "paraphrase_score_diagnostic": _paraphrase_score_diagnostic(records, use_st),
         "baselines": baselines,
     }
+    if sweep_rows:
+        payload["threshold_sweep"] = sweep_rows
 
     cfg.output_dir.mkdir(parents=True, exist_ok=True)
     (cfg.output_dir / "results.json").write_text(json.dumps(payload, indent=2), encoding="utf-8")
     write_csv(cfg.output_dir / "results.csv", baselines)
     write_markdown(cfg.output_dir / "results.md", payload)
     generate_charts(cfg.output_dir, baselines)
+    if sweep_rows:
+        write_threshold_sweep_csv(cfg.output_dir / "threshold_sweep.csv", sweep_rows)
+        generate_threshold_sweep_chart(cfg.output_dir, sweep_rows)
 
     return payload
 
@@ -1028,7 +1687,76 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default=DEFAULT_CONCURRENCY,
         help="Maximum concurrent upstream HTTP calls to mock LLM.",
     )
+    parser.add_argument(
+        "--pii-redaction",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Run Stage-1 PIIRedactor before cache/LLM calls in semantic baselines (default: on).",
+    )
+    parser.add_argument(
+        "--encoder",
+        choices=("offline", "sentence-transformer"),
+        default="offline",
+        help="Embedding encoder for semantic baselines (default: offline BLAKE2b).",
+    )
+    parser.add_argument(
+        "--sweep-thresholds",
+        default=None,
+        help="Comma-separated cosine thresholds to sweep (e.g. 0.70,0.75,0.80,0.85,0.88).",
+    )
+    parser.add_argument(
+        "--report-label",
+        default=None,
+        help="Optional title for this benchmark run in results.md.",
+    )
     return parser.parse_args(argv)
+
+
+def _parse_sweep_thresholds(raw: str | None) -> tuple[float, ...] | None:
+    if raw is None or not raw.strip():
+        return None
+    values = tuple(float(part.strip()) for part in raw.split(",") if part.strip())
+    if not values:
+        raise ValueError("--sweep-thresholds must contain at least one numeric threshold")
+    return values
+
+
+def _paraphrase_score_diagnostic(
+    records: list[dict[str, Any]],
+    use_sentence_transformer: bool,
+) -> dict[str, Any]:
+    backend = _get_backend()
+    index = backend.vector_index_cls(use_sentence_transformer=use_sentence_transformer)
+    scores = [
+        float(
+            np.clip(
+                np.dot(
+                    index.encode(str(record["prompt"])),
+                    index.encode(str(record["pair_prompt"])),
+                ),
+                0.0,
+                1.0,
+            )
+        )
+        for record in records
+        if record["category"] == "paraphrase"
+    ]
+    return {
+        "pair_count": len(scores),
+        "min_cosine_similarity": round(float(np.min(scores)), 6) if scores else None,
+        "median_cosine_similarity": round(float(np.median(scores)), 6) if scores else None,
+        "max_cosine_similarity": round(float(np.max(scores)), 6) if scores else None,
+    }
+
+
+def _category_true_positive_rate_pct(
+    metrics: dict[str, Any],
+    category: str,
+) -> float | None:
+    category_metrics = metrics["per_category"].get(category)
+    if category_metrics is None or category_metrics["total"] == 0:
+        return None
+    return round(category_metrics["true_positives"] / category_metrics["total"] * 100.0, 2)
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -1048,12 +1776,20 @@ def main(argv: list[str] | None = None) -> None:
         seed=args.seed,
         limit=args.limit,
         concurrency=args.concurrency,
+        pii_redaction=bool(args.pii_redaction),
+        encoder=args.encoder,
+        sweep_thresholds=_parse_sweep_thresholds(args.sweep_thresholds),
+        report_label=args.report_label,
     )
 
     payload = asyncio.run(run_all_baselines(cfg))
 
     print("\n=== TokenShield 3-Baseline Benchmark Summary ===")
-    print(f"Pairs: {payload['config']['total_pairs']} | Seed: {cfg.seed} | Threshold: {cfg.threshold}")
+    print(
+        f"Pairs: {payload['config']['total_pairs']} | Seed: {cfg.seed} | Threshold: {cfg.threshold} "
+        f"| Encoder: {payload['config']['encoder_used']} "
+        f"| PII redaction: {'on' if cfg.pii_redaction else 'off'}"
+    )
     print(f"Dataset SHA-256: {cfg.dataset_sha256[:16]}... | Mock latency: {cfg.mock_latency_ms} ms")
     print()
     for line in _format_summary_lines(payload["baselines"]):
